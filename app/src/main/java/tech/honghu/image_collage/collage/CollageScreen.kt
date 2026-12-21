@@ -440,34 +440,30 @@ private fun BorderSlider(
     kind: BorderKind,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(modifier = Modifier.size(22.dp)) {
-            val stroke = Stroke(width = 2.dp.toPx())
-            when (kind) {
-                BorderKind.OUTER -> {
-                    drawRect(Color.White, style = stroke)
-                    drawRect(
-                        color = Color.White,
-                        topLeft = Offset(size.width * 0.22f, size.height * 0.22f),
-                        size = Size(size.width * 0.56f, size.height * 0.56f),
-                        style = stroke,
-                    )
-                }
-                BorderKind.INNER -> {
-                    drawRect(Color.White, style = stroke)
-                    drawLine(
-                        Color.White,
-                        Offset(size.width / 2f, 0f),
-                        Offset(size.width / 2f, size.height),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                }
-                BorderKind.CORNER -> {
-                    drawRoundRect(
-                        color = Color.White,
-                        style = stroke,
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                    )
-                }
+        when (kind) {
+            BorderKind.OUTER -> {
+                Image(
+                    painter = painterResource(R.mipmap.tool_border_outter),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(Color.White),
+                )
+            }
+            BorderKind.INNER -> {
+                Image(
+                    painter = painterResource(R.mipmap.tool_border_inner),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(Color.White),
+                )
+            }
+            BorderKind.CORNER -> {
+                Image(
+                    painter = painterResource(R.mipmap.tool_border_corner),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(Color.White),
+                )
             }
         }
         Slider(
@@ -555,25 +551,25 @@ private fun BottomTools(
             label = stringResource(R.string.tool_template),
             active = selected == EditorTool.TEMPLATE,
             onClick = { onSelect(EditorTool.TEMPLATE) },
-            iconRes = R.mipmap.tool_template,
+            iconRes = if (selected == EditorTool.TEMPLATE) R.mipmap.tool_template_selected else R.mipmap.tool_template,
         )
         PhotoToolButton(
             label = stringResource(R.string.tool_border),
             active = selected == EditorTool.BORDER,
             onClick = { onSelect(EditorTool.BORDER) },
-            iconRes = R.mipmap.tool_border,
+            iconRes = if (selected == EditorTool.BORDER) R.mipmap.tool_border_selected else R.mipmap.tool_border,
         )
         PhotoToolButton(
             label = stringResource(R.string.tool_ratio),
             active = selected == EditorTool.RATIO,
             onClick = { onSelect(EditorTool.RATIO) },
-            iconRes = R.mipmap.tool_ratio,
+            iconRes = if (selected == EditorTool.RATIO) R.mipmap.tool_ratio_selected else R.mipmap.tool_ratio,
         )
         PhotoToolButton(
             label = stringResource(R.string.tool_background),
             active = selected == EditorTool.BACKGROUND,
             onClick = { onSelect(EditorTool.BACKGROUND) },
-            iconRes = R.mipmap.tool_background,
+            iconRes = if (selected == EditorTool.RATIO) R.mipmap.tool_background_selected else R.mipmap.tool_background,
         )
     }
 }
