@@ -47,6 +47,7 @@ data class CollageUiState(
 class CollageViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(CollageUiState())
     val uiState: StateFlow<CollageUiState> = _uiState.asStateFlow()
+    private var resizeStartCells: List<NormCell>? = null
 
     fun showMessage(message: String) {
         _uiState.update { it.copy(message = message) }
@@ -77,6 +78,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 CollageTemplate.resolve(loaded.size, _uiState.value.template)
             }
+            resizeStartCells = null
             _uiState.update {
                 it.copy(
                     photos = loaded,
@@ -96,6 +98,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectTemplate(template: CollageTemplate) {
         if (template !in CollageTemplate.availableFor(_uiState.value.photos.size)) return
+        resizeStartCells = null
         _uiState.update {
             it.copy(
                 template = template,
@@ -204,11 +207,16 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun startResizeCellEdge() {
+        resizeStartCells = _uiState.value.cells
+    }
+
     fun resizeCellEdge(cellIndex: Int, edgeIndex: Int, deltaX: Float, deltaY: Float) {
         val state = _uiState.value
         if (state.selectedCell != cellIndex || state.waitingForSwap) return
+        val origin = resizeStartCells ?: state.cells
         val next = moveResizeHandle(
-            cells = state.cells,
+            cells = origin,
             cellIndex = cellIndex,
             edgeIndex = edgeIndex,
             deltaX = deltaX,
@@ -217,6 +225,10 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         if (next != state.cells) {
             _uiState.update { it.copy(cells = next) }
         }
+    }
+
+    fun endResizeCellEdge() {
+        resizeStartCells = null
     }
 
     fun transformSelected(zoom: Float, panX: Float, panY: Float) {

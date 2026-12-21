@@ -11,7 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,22 +45,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -164,7 +169,9 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onBackgroundChange = viewModel::setBackground,
                 onCellTapped = viewModel::onCellTapped,
                 onTransformSelected = viewModel::transformSelected,
+                onResizeStart = viewModel::startResizeCellEdge,
                 onResizeCellEdge = viewModel::resizeCellEdge,
+                onResizeEnd = viewModel::endResizeCellEdge,
                 onSwap = { viewModel.startSwap(swapHint) },
                 onFit = viewModel::toggleFitInside,
                 onRotate = viewModel::rotateSelected,
@@ -226,7 +233,9 @@ private fun EditorContent(
     onBackgroundChange: (Color) -> Unit,
     onCellTapped: (Int) -> Unit,
     onTransformSelected: (Float, Float, Float) -> Unit,
+    onResizeStart: () -> Unit,
     onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
+    onResizeEnd: () -> Unit,
     onSwap: () -> Unit,
     onFit: () -> Unit,
     onRotate: () -> Unit,
@@ -277,7 +286,7 @@ private fun EditorContent(
                     .fillMaxWidth()
                     .aspectRatio(state.ratio.aspect)
             }
-            BoxWithConstraints(
+            Box(
                 modifier = canvasModifier,
                 contentAlignment = Alignment.Center,
             ) {
@@ -285,16 +294,11 @@ private fun EditorContent(
                     state = state,
                     onCellTapped = onCellTapped,
                     onTransformSelected = onTransformSelected,
+                    onResizeStart = onResizeStart,
+                    onResizeCellEdge = onResizeCellEdge,
+                    onResizeEnd = onResizeEnd,
                     modifier = Modifier.fillMaxSize(),
                 )
-                val selectedCell = state.selectedCell
-                if (selectedCell != null && !state.waitingForSwap) {
-                    ResizeHandleOverlay(
-                        cells = state.cells,
-                        selectedCell = selectedCell,
-                        onResizeCellEdge = onResizeCellEdge,
-                    )
-                }
             }
             if (state.loading || state.saving) {
                 Box(
@@ -728,35 +732,84 @@ private fun CollagePreview(
     state: CollageUiState,
     onCellTapped: (Int) -> Unit,
     onTransformSelected: (Float, Float, Float) -> Unit,
+    onResizeStart: () -> Unit,
+    onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
+    onResizeEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
+    val horizontalHandle = ImageBitmap.imageResource(R.mipmap.resize_horizontal)
+    val verticalHandle = ImageBitmap.imageResource(R.mipmap.resize_vertical)
+    val currentState = rememberUpdatedState(state)
+    val currentOnCellTapped = rememberUpdatedState(onCellTapped)
+    val currentOnTransformSelected = rememberUpdatedState(onTransformSelected)
+    val currentOnResizeStart = rememberUpdatedState(onResizeStart)
+    val currentOnResizeCellEdge = rememberUpdatedState(onResizeCellEdge)
+    val currentOnResizeEnd = rememberUpdatedState(onResizeEnd)
     Canvas(
         modifier = modifier
-            .pointerInput(
-                state.template,
-                state.cells,
-                state.ratio,
-                state.outerFraction,
-                state.innerFraction,
-                state.selectedCell
-            ) {
+            .pointerInput(Unit) {
                 detectTapGestures { offset ->
+                    val snapshot = currentState.value
                     val cells = layoutCollage(
                         canvasWidth = size.width.toFloat(),
                         canvasHeight = size.height.toFloat(),
-                        cells = state.cells,
-                        outerFraction = state.outerFraction,
-                        innerFraction = state.innerFraction,
+                        cells = snapshot.cells,
+                        outerFraction = snapshot.outerFraction,
+                        innerFraction = snapshot.innerFraction,
                     )
                     val index = cells.indexOfFirst { it.contains(offset.x, offset.y) }
-                    if (index >= 0) onCellTapped(index)
+                    if (index >= 0) currentOnCellTapped.value(index)
                 }
             }
-            .pointerInput(state.selectedCell, state.waitingForSwap) {
-                if (state.selectedCell != null && !state.waitingForSwap) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        onTransformSelected(zoom, pan.x, pan.y)
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    val snapshot = currentState.value
+                    if (snapshot.selectedCell != null && !snapshot.waitingForSwap) {
+                        currentOnTransformSelected.value(zoom, pan.x, pan.y)
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                val handleHitRadius = 40.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val snapshot = currentState.value
+                    val selectedCell = snapshot.selectedCell
+                    if (selectedCell == null || snapshot.waitingForSwap) return@awaitEachGesture
+                    val laidOut = layoutCollage(
+                        canvasWidth = size.width.toFloat(),
+                        canvasHeight = size.height.toFloat(),
+                        cells = snapshot.cells,
+                        outerFraction = snapshot.outerFraction,
+                        innerFraction = snapshot.innerFraction,
+                    )
+                    val handle = resizeHandles(snapshot.cells, selectedCell).firstOrNull { candidate ->
+                        val center = handleCenter(laidOut, candidate) ?: return@firstOrNull false
+                        val dx = down.position.x - center.x
+                        val dy = down.position.y - center.y
+                        dx * dx + dy * dy <= handleHitRadius * handleHitRadius
+                    } ?: return@awaitEachGesture
+                    down.consume()
+                    currentOnResizeStart.value()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (change.changedToUp() || !change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            change.consume()
+                            currentOnResizeCellEdge.value(
+                                handle.cellIndex,
+                                handle.edgeIndex,
+                                (change.position.x - down.position.x) / size.width.toFloat(),
+                                (change.position.y - down.position.y) / size.height.toFloat(),
+                            )
+                        }
+                    } finally {
+                        currentOnResizeEnd.value()
                     }
                 }
             },
@@ -818,51 +871,32 @@ private fun CollagePreview(
                 )
             }
         }
+        val selectedCell = state.selectedCell
+        if (selectedCell != null && !state.waitingForSwap) {
+            val handlePx = 32.dp.toPx()
+            resizeHandles(state.cells, selectedCell).forEach { handle ->
+                val center = handleCenter(cells, handle) ?: return@forEach
+                val icon = if (handle.axis == ResizeAxis.Horizontal) horizontalHandle else verticalHandle
+                drawImage(
+                    image = icon,
+                    dstOffset = IntOffset(
+                        x = (center.x - handlePx / 2f).roundToInt(),
+                        y = (center.y - handlePx / 2f).roundToInt(),
+                    ),
+                    dstSize = IntSize(handlePx.roundToInt(), handlePx.roundToInt()),
+                )
+            }
+        }
     }
 }
 
-@Composable
-private fun ResizeHandleOverlay(
-    cells: List<NormCell>,
-    selectedCell: Int,
-    onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
-) {
-    val handles = resizeHandles(cells, selectedCell)
-    val handleSize = 32.dp
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        handles.forEach { handle ->
-            Image(
-                painter = painterResource(
-                    if (handle.axis == ResizeAxis.Horizontal) {
-                        R.mipmap.resize_horizontal
-                    } else {
-                        R.mipmap.resize_vertical
-                    },
-                ),
-                contentDescription = null,
-                modifier = Modifier
-                    .offset {
-                        val sizePx = handleSize.roundToPx()
-                        IntOffset(
-                            x = (handle.x * canvasWidth - sizePx / 2f).roundToInt(),
-                            y = (handle.y * canvasHeight - sizePx / 2f).roundToInt(),
-                        )
-                    }
-                    .size(handleSize)
-                    .pointerInput(handle.cellIndex, handle.edgeIndex, canvasWidth, canvasHeight) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            onResizeCellEdge(
-                                handle.cellIndex,
-                                handle.edgeIndex,
-                                dragAmount.x / canvasWidth,
-                                dragAmount.y / canvasHeight,
-                            )
-                        }
-                    },
-            )
-        }
-    }
+private fun handleCenter(laidOut: List<LayoutCell>, handle: ResizeHandle): LayoutPoint? {
+    val cell = laidOut.getOrNull(handle.cellIndex) ?: return null
+    if (handle.edgeIndex !in cell.points.indices) return null
+    val start = cell.points[handle.edgeIndex]
+    val end = cell.points[(handle.edgeIndex + 1) % cell.points.size]
+    return LayoutPoint(
+        x = (start.x + end.x) / 2f,
+        y = (start.y + end.y) / 2f,
+    )
 }
