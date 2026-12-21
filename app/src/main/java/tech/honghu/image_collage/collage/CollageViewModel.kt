@@ -27,6 +27,7 @@ enum class EditorTool {
 data class CollageUiState(
     val photos: List<CollagePhoto> = emptyList(),
     val template: CollageTemplate = CollageTemplate.TWO_COLUMNS,
+    val cells: List<NormCell> = CollageTemplate.TWO_COLUMNS.cells,
     val ratio: CollageRatio = CollageRatio.A4,
     val outerFraction: Float = 0.02f,
     val innerFraction: Float = 0.02f,
@@ -80,6 +81,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                 it.copy(
                     photos = loaded,
                     template = nextTemplate,
+                    cells = nextTemplate.cells,
                     selectedCell = null,
                     waitingForSwap = false,
                     loading = false,
@@ -94,7 +96,14 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectTemplate(template: CollageTemplate) {
         if (template !in CollageTemplate.availableFor(_uiState.value.photos.size)) return
-        _uiState.update { it.copy(template = template, selectedCell = null, waitingForSwap = false) }
+        _uiState.update {
+            it.copy(
+                template = template,
+                cells = template.cells,
+                selectedCell = null,
+                waitingForSwap = false,
+            )
+        }
     }
 
     fun selectRatio(ratio: CollageRatio) {
@@ -188,9 +197,25 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 photos = photos,
                 template = nextTemplate,
+                cells = nextTemplate.cells,
                 selectedCell = null,
                 waitingForSwap = false,
             )
+        }
+    }
+
+    fun resizeCellEdge(cellIndex: Int, edgeIndex: Int, deltaX: Float, deltaY: Float) {
+        val state = _uiState.value
+        if (state.selectedCell != cellIndex || state.waitingForSwap) return
+        val next = moveResizeHandle(
+            cells = state.cells,
+            cellIndex = cellIndex,
+            edgeIndex = edgeIndex,
+            deltaX = deltaX,
+            deltaY = deltaY,
+        )
+        if (next != state.cells) {
+            _uiState.update { it.copy(cells = next) }
         }
     }
 
@@ -234,6 +259,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                         innerFraction = state.innerFraction,
                         cornerFraction = state.cornerFraction,
                         backgroundColor = state.background.toArgb(),
+                        cells = state.cells,
                     )
                     try {
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

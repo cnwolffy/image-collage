@@ -33,6 +33,7 @@ object CollageRenderer {
         innerFraction: Float,
         cornerFraction: Float,
         backgroundColor: Int,
+        cells: List<NormCell> = template.cells,
     ): Bitmap {
         val (width, height) = outputSize(ratio)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -42,7 +43,7 @@ object CollageRenderer {
         val cells = layoutCollage(
             canvasWidth = width.toFloat(),
             canvasHeight = height.toFloat(),
-            cells = template.cells,
+            cells = cells,
             outerFraction = outerFraction,
             innerFraction = innerFraction,
         )

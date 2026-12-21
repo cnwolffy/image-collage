@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
@@ -67,6 +70,7 @@ import tech.honghu.image_collage.R
 import android.graphics.Paint
 import android.graphics.RectF
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private val EditorBlack = Color.Black
 private val EditorBlue = Color(0xFF3D8BFF)
@@ -160,6 +164,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onBackgroundChange = viewModel::setBackground,
                 onCellTapped = viewModel::onCellTapped,
                 onTransformSelected = viewModel::transformSelected,
+                onResizeCellEdge = viewModel::resizeCellEdge,
                 onSwap = { viewModel.startSwap(swapHint) },
                 onFit = viewModel::toggleFitInside,
                 onRotate = viewModel::rotateSelected,
@@ -221,6 +226,7 @@ private fun EditorContent(
     onBackgroundChange: (Color) -> Unit,
     onCellTapped: (Int) -> Unit,
     onTransformSelected: (Float, Float, Float) -> Unit,
+    onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
     onSwap: () -> Unit,
     onFit: () -> Unit,
     onRotate: () -> Unit,
@@ -271,7 +277,7 @@ private fun EditorContent(
                     .fillMaxWidth()
                     .aspectRatio(state.ratio.aspect)
             }
-            Box(
+            BoxWithConstraints(
                 modifier = canvasModifier,
                 contentAlignment = Alignment.Center,
             ) {
@@ -281,6 +287,14 @@ private fun EditorContent(
                     onTransformSelected = onTransformSelected,
                     modifier = Modifier.fillMaxSize(),
                 )
+                val selectedCell = state.selectedCell
+                if (selectedCell != null && !state.waitingForSwap) {
+                    ResizeHandleOverlay(
+                        cells = state.cells,
+                        selectedCell = selectedCell,
+                        onResizeCellEdge = onResizeCellEdge,
+                    )
+                }
             }
             if (state.loading || state.saving) {
                 Box(
@@ -721,6 +735,7 @@ private fun CollagePreview(
         modifier = modifier
             .pointerInput(
                 state.template,
+                state.cells,
                 state.ratio,
                 state.outerFraction,
                 state.innerFraction,
@@ -730,7 +745,7 @@ private fun CollagePreview(
                     val cells = layoutCollage(
                         canvasWidth = size.width.toFloat(),
                         canvasHeight = size.height.toFloat(),
-                        cells = state.template.cells,
+                        cells = state.cells,
                         outerFraction = state.outerFraction,
                         innerFraction = state.innerFraction,
                     )
@@ -750,7 +765,7 @@ private fun CollagePreview(
         val cells = layoutCollage(
             canvasWidth = size.width,
             canvasHeight = size.height,
-            cells = state.template.cells,
+            cells = state.cells,
             outerFraction = state.outerFraction,
             innerFraction = state.innerFraction,
         )
@@ -802,6 +817,52 @@ private fun CollagePreview(
                     style = Stroke(width = 3.dp.toPx()),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ResizeHandleOverlay(
+    cells: List<NormCell>,
+    selectedCell: Int,
+    onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
+) {
+    val handles = resizeHandles(cells, selectedCell)
+    val handleSize = 32.dp
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val canvasWidth = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val canvasHeight = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        handles.forEach { handle ->
+            Image(
+                painter = painterResource(
+                    if (handle.axis == ResizeAxis.Horizontal) {
+                        R.mipmap.resize_horizontal
+                    } else {
+                        R.mipmap.resize_vertical
+                    },
+                ),
+                contentDescription = null,
+                modifier = Modifier
+                    .offset {
+                        val sizePx = handleSize.roundToPx()
+                        IntOffset(
+                            x = (handle.x * canvasWidth - sizePx / 2f).roundToInt(),
+                            y = (handle.y * canvasHeight - sizePx / 2f).roundToInt(),
+                        )
+                    }
+                    .size(handleSize)
+                    .pointerInput(handle.cellIndex, handle.edgeIndex, canvasWidth, canvasHeight) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            onResizeCellEdge(
+                                handle.cellIndex,
+                                handle.edgeIndex,
+                                dragAmount.x / canvasWidth,
+                                dragAmount.y / canvasHeight,
+                            )
+                        }
+                    },
+            )
         }
     }
 }

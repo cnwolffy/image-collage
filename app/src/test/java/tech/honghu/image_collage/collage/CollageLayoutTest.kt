@@ -270,6 +270,62 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun selectedCellShowsResizeHandlesOnSharedEdges() {
+        val handles = resizeHandles(CollageTemplate.TWO_COLUMNS.cells, 0)
+
+        assertEquals(1, handles.size)
+        assertEquals(ResizeAxis.Horizontal, handles[0].axis)
+        assertEquals(0.5f, handles[0].x, 0.001f)
+        assertEquals(0.5f, handles[0].y, 0.001f)
+    }
+
+    @Test
+    fun draggingSharedDividerResizesBothCells() {
+        val moved = moveResizeHandle(
+            cells = CollageTemplate.TWO_COLUMNS.cells,
+            cellIndex = 0,
+            edgeIndex = 1,
+            deltaX = 0.1f,
+            deltaY = 0f,
+        )
+
+        assertEquals(0.6f, moved[0].points[1].x, 0.001f)
+        assertEquals(0.6f, moved[0].points[2].x, 0.001f)
+        assertEquals(0.6f, moved[1].points[0].x, 0.001f)
+        assertEquals(0.6f, moved[1].points[3].x, 0.001f)
+    }
+
+    @Test
+    fun draggingTopSplitOnlyMovesConnectedBottomCells() {
+        val moved = moveResizeHandle(
+            cells = CollageTemplate.THREE_TOP.cells,
+            cellIndex = 1,
+            edgeIndex = 1,
+            deltaX = 0.1f,
+            deltaY = 0f,
+        )
+
+        assertEquals(0.6f, moved[1].points[1].x, 0.001f)
+        assertEquals(0.6f, moved[2].points[0].x, 0.001f)
+        assertEquals(1f, moved[0].points[1].x, 0.001f)
+        assertEquals(0f, moved[0].points[0].x, 0.001f)
+    }
+
+    @Test
+    fun resizeKeepsMinimumCellSpan() {
+        val moved = moveResizeHandle(
+            cells = CollageTemplate.TWO_COLUMNS.cells,
+            cellIndex = 0,
+            edgeIndex = 1,
+            deltaX = 0.8f,
+            deltaY = 0f,
+        )
+
+        assertEquals(0.92f, moved[0].points[1].x, 0.001f)
+        assertTrue(moved[1].points[1].x - moved[1].points[0].x >= 0.08f - 0.001f)
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,
