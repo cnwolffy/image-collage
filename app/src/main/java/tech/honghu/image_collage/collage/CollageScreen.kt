@@ -634,41 +634,13 @@ private fun PhotoToolbar(
             onClick = onSwap,
             iconRes = R.mipmap.photo_swap,
         )
-        PhotoToolButton(stringResource(R.string.photo_fit), false, onFit) { color ->
-            drawRect(color, style = Stroke(2.dp.toPx()))
-            drawLine(color, Offset(size.width * 0.2f, size.height * 0.5f), Offset(size.width * 0.8f, size.height * 0.5f), 2.dp.toPx())
-        }
-        PhotoToolButton(stringResource(R.string.photo_crop), false, onComingSoon) { color ->
-            drawRect(
-                color = color,
-                topLeft = Offset(size.width * 0.2f, size.height * 0.2f),
-                size = Size(size.width * 0.6f, size.height * 0.6f),
-                style = Stroke(2.dp.toPx()),
-            )
-        }
-        PhotoToolButton(stringResource(R.string.photo_filter), false, onComingSoon) { color ->
-            drawCircle(color, radius = size.minDimension * 0.28f, style = Stroke(2.dp.toPx()))
-        }
-        PhotoToolButton(stringResource(R.string.photo_adjust), false, onComingSoon) { color ->
-            drawLine(color, Offset(0f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), 2.dp.toPx())
-            drawLine(color, Offset(0f, size.height * 0.65f), Offset(size.width, size.height * 0.65f), 2.dp.toPx())
-        }
-        PhotoToolButton(stringResource(R.string.photo_mosaic), false, onComingSoon) { color ->
-            drawRect(color, style = Stroke(2.dp.toPx()))
-            drawLine(color, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), 2.dp.toPx())
-            drawLine(color, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), 2.dp.toPx())
-        }
-        PhotoToolButton(stringResource(R.string.photo_delete), false, onDelete) { color ->
-            drawRect(
-                color = color,
-                topLeft = Offset(size.width * 0.25f, size.height * 0.3f),
-                size = Size(size.width * 0.5f, size.height * 0.55f),
-                style = Stroke(2.dp.toPx()),
-            )
-        }
-        PhotoToolButton(stringResource(R.string.photo_rotate), false, onRotate) { color ->
-            drawCircle(color, radius = size.minDimension * 0.32f, style = Stroke(2.dp.toPx()))
-        }
+        PhotoToolButton(stringResource(R.string.photo_fit), false, onFit,R.mipmap.photo_fit)
+        PhotoToolButton(stringResource(R.string.photo_crop), false, onComingSoon,R.mipmap.photo_crop,)
+        PhotoToolButton(stringResource(R.string.photo_filter), false, onComingSoon,R.mipmap.photo_filter)
+        PhotoToolButton(stringResource(R.string.photo_adjust), false, onComingSoon,R.mipmap.photo_adjust)
+        PhotoToolButton(stringResource(R.string.photo_mosaic), false, onComingSoon,R.mipmap.photo_mosaic)
+        PhotoToolButton(stringResource(R.string.photo_delete), false, onDelete,R.mipmap.photo_delete)
+        PhotoToolButton(stringResource(R.string.photo_rotate), false, onRotate,R.mipmap.photo_rotate)
     }
 }
 
