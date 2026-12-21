@@ -90,6 +90,29 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun threePhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(3)
+        assertEquals(
+            listOf(
+                CollageTemplate.THREE_LEFT,
+                CollageTemplate.THREE_RIGHT,
+                CollageTemplate.THREE_TOP,
+                CollageTemplate.THREE_ROWS,
+                CollageTemplate.THREE_COLUMNS,
+                CollageTemplate.THREE_ROWS_THIN_TOP,
+                CollageTemplate.THREE_LEFT_SMALL_TOP,
+                CollageTemplate.THREE_Y_SPLIT,
+                CollageTemplate.THREE_ROWS_DIAGONAL,
+                CollageTemplate.THREE_TOP_DIAGONAL,
+                CollageTemplate.THREE_ROWS_DIAGONAL_REVERSE,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 3 })
+        assertEquals(CollageTemplate.THREE_LEFT, CollageTemplate.defaultFor(3))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,

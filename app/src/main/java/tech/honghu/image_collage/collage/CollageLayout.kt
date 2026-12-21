@@ -203,16 +203,6 @@ enum class CollageTemplate(
 
 
     THREE_LEFT(
-        label = "左大右双",
-        slotCount = 3,
-        cells = listOf(
-            NormCell.rect(0f, 0f, 0.5f, 1f),
-            NormCell.rect(0.5f, 0f, 1f, 0.5f),
-            NormCell.rect(0.5f, 0.5f, 1f, 1f),
-        ),
-        painterId = 0
-    ),
-    THREE_RIGHT(
         label = "左双右大",
         slotCount = 3,
         cells = listOf(
@@ -220,7 +210,17 @@ enum class CollageTemplate(
             NormCell.rect(0f, 0.5f, 0.5f, 1f),
             NormCell.rect(0.5f, 0f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.three_left
+    ),
+    THREE_RIGHT(
+        label = "左大右双",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 0.5f),
+            NormCell.rect(0.5f, 0.5f, 1f, 1f),
+        ),
+        painterId = R.mipmap.three_right
     ),
     THREE_TOP(
         label = "上大下双",
@@ -230,7 +230,7 @@ enum class CollageTemplate(
             NormCell.rect(0f, 0.5f, 0.5f, 1f),
             NormCell.rect(0.5f, 0.5f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.three_top
     ),
     THREE_ROWS(
         label = "三行均分",
@@ -240,7 +240,7 @@ enum class CollageTemplate(
             NormCell.rect(0f, 1f / 3f, 1f, 2f / 3f),
             NormCell.rect(0f, 2f / 3f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.three_rows
     ),
     THREE_COLUMNS(
         label = "三列均分",
@@ -250,7 +250,67 @@ enum class CollageTemplate(
             NormCell.rect(1f / 3f, 0f, 2f / 3f, 1f),
             NormCell.rect(2f / 3f, 0f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.three_columns
+    ),
+    THREE_ROWS_THIN_TOP(
+        label = "上窄三行",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.23f),
+            NormCell.rect(0f, 0.23f, 1f, 0.61f),
+            NormCell.rect(0f, 0.61f, 1f, 1f),
+        ),
+        painterId = R.mipmap.three_rows_thin_top
+    ),
+    THREE_LEFT_SMALL_TOP(
+        label = "左上小右大",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 0.29f),
+            NormCell.rect(0f, 0.29f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f),
+        ),
+        painterId = R.mipmap.three_left_small_top
+    ),
+    THREE_Y_SPLIT(
+        label = "三向斜切",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.41f to 0f, 0.51f to 0.53f, 0f to 0.72f),
+            NormCell.polygon(0.41f to 0f, 1f to 0f, 1f to 0.60f, 0.51f to 0.53f),
+            NormCell.polygon(0f to 0.72f, 0.51f to 0.53f, 1f to 0.60f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.three_y_split
+    ),
+    THREE_ROWS_DIAGONAL(
+        label = "斜升三行",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.26f, 0f to 0.36f),
+            NormCell.polygon(0f to 0.36f, 1f to 0.26f, 1f to 0.62f, 0f to 0.73f),
+            NormCell.polygon(0f to 0.73f, 1f to 0.62f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.three_rows_diagonal
+    ),
+    THREE_TOP_DIAGONAL(
+        label = "上斜下双",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.45f, 0f to 0.56f),
+            NormCell.polygon(0f to 0.56f, 0.5f to 0.50f, 0.5f to 1f, 0f to 1f),
+            NormCell.polygon(0.5f to 0.50f, 1f to 0.45f, 1f to 1f, 0.5f to 1f),
+        ),
+        painterId = R.mipmap.three_top_diagonal
+    ),
+    THREE_ROWS_DIAGONAL_REVERSE(
+        label = "斜降三行",
+        slotCount = 3,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.37f, 0f to 0.26f),
+            NormCell.polygon(0f to 0.26f, 1f to 0.37f, 1f to 0.62f, 0f to 0.73f),
+            NormCell.polygon(0f to 0.73f, 1f to 0.62f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.three_rows_diagonal_reverse
     ),
     FOUR_GRID(
         label = "四宫格",
