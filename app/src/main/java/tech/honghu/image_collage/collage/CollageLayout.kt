@@ -321,18 +321,18 @@ enum class CollageTemplate(
             NormCell.rect(0f, 0.5f, 0.5f, 1f),
             NormCell.rect(0.5f, 0.5f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.four_grid
     ),
-    FOUR_LEFT(
-        label = "左大右三",
+    FOUR_COLUMNS(
+        label = "四列均分",
         slotCount = 4,
         cells = listOf(
-            NormCell.rect(0f, 0f, 0.5f, 1f),
-            NormCell.rect(0.5f, 0f, 1f, 1f / 3f),
-            NormCell.rect(0.5f, 1f / 3f, 1f, 2f / 3f),
-            NormCell.rect(0.5f, 2f / 3f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.25f, 1f),
+            NormCell.rect(0.25f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 0.75f, 1f),
+            NormCell.rect(0.75f, 0f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.four_columns
     ),
     FOUR_ROWS(
         label = "四行均分",
@@ -343,7 +343,172 @@ enum class CollageTemplate(
             NormCell.rect(0f, 0.5f, 1f, 0.75f),
             NormCell.rect(0f, 0.75f, 1f, 1f),
         ),
-        painterId = 0
+        painterId = R.mipmap.four_rows
+    ),
+    FOUR_OFFSET_GRID(
+        label = "错位四宫格",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.63f, 0.5f),
+            NormCell.rect(0.63f, 0f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 0.37f, 1f),
+            NormCell.rect(0.37f, 0.5f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_offset_grid
+    ),
+    FOUR_OFFSET_COLUMNS(
+        label = "错位双列",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 0.63f),
+            NormCell.rect(0f, 0.63f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 0.37f),
+            NormCell.rect(0.5f, 0.37f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_offset_columns
+    ),
+    FOUR_TOP_THREE(
+        label = "上三下一",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 0.39f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 0.39f),
+            NormCell.rect(2f / 3f, 0f, 1f, 0.39f),
+            NormCell.rect(0f, 0.39f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_top_three
+    ),
+    FOUR_BOTTOM_THREE(
+        label = "上一下三",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.61f),
+            NormCell.rect(0f, 0.61f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 0.61f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 0.61f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_bottom_three
+    ),
+    FOUR_LEFT(
+        label = "左大右三",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0.5f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0.5f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_left
+    ),
+    FOUR_RIGHT(
+        label = "左三右大",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 0.5f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_right
+    ),
+    FOUR_TOP_SPLIT(
+        label = "上一下二右大",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.38f),
+            NormCell.rect(0f, 0.38f, 0.39f, 0.69f),
+            NormCell.rect(0f, 0.69f, 0.39f, 1f),
+            NormCell.rect(0.39f, 0.38f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_top_split
+    ),
+    FOUR_BOTTOM_BAR(
+        label = "上二右双下一",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.61f, 0.63f),
+            NormCell.rect(0.61f, 0f, 1f, 0.31f),
+            NormCell.rect(0.61f, 0.31f, 1f, 0.63f),
+            NormCell.rect(0f, 0.63f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_bottom_bar
+    ),
+    FOUR_GRID_DIAGONAL(
+        label = "斜切四宫格",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.41f to 0f, 0.50f to 0.50f, 0f to 0.55f),
+            NormCell.polygon(0.41f to 0f, 1f to 0f, 1f to 0.45f, 0.50f to 0.50f),
+            NormCell.polygon(0f to 0.55f, 0.50f to 0.50f, 0.59f to 1f, 0f to 1f),
+            NormCell.polygon(0.50f to 0.50f, 1f to 0.45f, 1f to 1f, 0.59f to 1f),
+        ),
+        painterId = R.mipmap.four_grid_diagonal
+    ),
+    FOUR_DIAGONAL_COLUMNS(
+        label = "斜切双列",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.59f to 0f, 0.54f to 0.27f, 0f to 0.27f),
+            NormCell.polygon(0.59f to 0f, 1f to 0f, 1f to 0.70f, 0.46f to 0.70f),
+            NormCell.polygon(0f to 0.27f, 0.54f to 0.27f, 0.41f to 1f, 0f to 1f),
+            NormCell.polygon(0.46f to 0.70f, 1f to 0.70f, 1f to 1f, 0.41f to 1f),
+        ),
+        painterId = R.mipmap.four_diagonal_columns
+    ),
+    FOUR_LARGE_CORNER(
+        label = "左上大右下小",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.76f, 0.76f),
+            NormCell.rect(0.76f, 0f, 1f, 0.76f),
+            NormCell.rect(0f, 0.76f, 0.76f, 1f),
+            NormCell.rect(0.76f, 0.76f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_large_corner
+    ),
+    FOUR_BANNER_MIDDLE(
+        label = "上下窄中间双",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.24f),
+            NormCell.rect(0f, 0.24f, 0.5f, 0.77f),
+            NormCell.rect(0.5f, 0.24f, 1f, 0.77f),
+            NormCell.rect(0f, 0.77f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_banner_middle
+    ),
+    FOUR_SMALL_CORNER(
+        label = "左上小四宫格",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.25f, 0.25f),
+            NormCell.rect(0.25f, 0f, 1f, 0.25f),
+            NormCell.rect(0f, 0.25f, 0.25f, 1f),
+            NormCell.rect(0.25f, 0.25f, 1f, 1f),
+        ),
+        painterId = R.mipmap.four_small_corner
+    ),
+    FOUR_LEFT_DIAGONAL(
+        label = "左斜右三",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.59f to 0f, 0.41f to 1f, 0f to 1f),
+            NormCell.polygon(0.59f to 0f, 1f to 0f, 1f to 0.34f, 0.53f to 0.34f),
+            NormCell.polygon(0.53f to 0.34f, 1f to 0.34f, 1f to 0.68f, 0.47f to 0.68f),
+            NormCell.polygon(0.47f to 0.68f, 1f to 0.68f, 1f to 1f, 0.41f to 1f),
+        ),
+        painterId = R.mipmap.four_left_diagonal
+    ),
+    FOUR_ROWS_DIAGONAL(
+        label = "斜切四行",
+        slotCount = 4,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.23f, 0f to 0.16f),
+            NormCell.polygon(0f to 0.16f, 1f to 0.23f, 1f to 0.46f, 0f to 0.54f),
+            NormCell.polygon(0f to 0.54f, 1f to 0.46f, 1f to 0.83f, 0f to 0.77f),
+            NormCell.polygon(0f to 0.77f, 1f to 0.83f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.four_rows_diagonal
     );
 
     companion object {

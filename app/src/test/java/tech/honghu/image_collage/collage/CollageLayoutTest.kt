@@ -113,6 +113,36 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun fourPhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(4)
+        assertEquals(
+            listOf(
+                CollageTemplate.FOUR_GRID,
+                CollageTemplate.FOUR_COLUMNS,
+                CollageTemplate.FOUR_ROWS,
+                CollageTemplate.FOUR_OFFSET_GRID,
+                CollageTemplate.FOUR_OFFSET_COLUMNS,
+                CollageTemplate.FOUR_TOP_THREE,
+                CollageTemplate.FOUR_BOTTOM_THREE,
+                CollageTemplate.FOUR_LEFT,
+                CollageTemplate.FOUR_RIGHT,
+                CollageTemplate.FOUR_TOP_SPLIT,
+                CollageTemplate.FOUR_BOTTOM_BAR,
+                CollageTemplate.FOUR_GRID_DIAGONAL,
+                CollageTemplate.FOUR_DIAGONAL_COLUMNS,
+                CollageTemplate.FOUR_LARGE_CORNER,
+                CollageTemplate.FOUR_BANNER_MIDDLE,
+                CollageTemplate.FOUR_SMALL_CORNER,
+                CollageTemplate.FOUR_LEFT_DIAGONAL,
+                CollageTemplate.FOUR_ROWS_DIAGONAL,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 4 })
+        assertEquals(CollageTemplate.FOUR_GRID, CollageTemplate.defaultFor(4))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,
