@@ -196,6 +196,29 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun sevenPhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(7)
+        assertEquals(
+            listOf(
+                CollageTemplate.SEVEN_LEFT_TALL,
+                CollageTemplate.SEVEN_MIXED,
+                CollageTemplate.SEVEN_LEFT_THREE,
+                CollageTemplate.SEVEN_BANDS,
+                CollageTemplate.SEVEN_BOTTOM_FULL,
+                CollageTemplate.SEVEN_DIAGONAL,
+                CollageTemplate.SEVEN_RIGHT_FOUR,
+                CollageTemplate.SEVEN_MIDDLE_BAR,
+                CollageTemplate.SEVEN_RIGHT_ALIGN,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 7 && it.slotCount == 7 })
+        assertEquals(CollageTemplate.SEVEN_LEFT_TALL, CollageTemplate.defaultFor(7))
+        assertEquals(CollageTemplate.SEVEN_LEFT_TALL, CollageTemplate.resolve(7, CollageTemplate.SIX_GRID))
+        assertEquals(CollageTemplate.SEVEN_LEFT_TALL, CollageTemplate.resolve(7, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,

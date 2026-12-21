@@ -832,11 +832,138 @@ enum class CollageTemplate(
             NormCell.polygon(0.654f to 0.534f, 1f to 0.601f, 1f to 1f, 0.569f to 1f, 0.599f to 0.825f),
         ),
         painterId = R.mipmap.six_mosaic_diagonal
+    ),
+    SEVEN_LEFT_TALL(
+        label = "左高右六",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.241f, 1f),
+            NormCell.rect(0.241f, 0f, 0.495f, 0.487f),
+            NormCell.rect(0.495f, 0f, 0.759f, 0.487f),
+            NormCell.rect(0.759f, 0f, 1f, 0.487f),
+            NormCell.rect(0.241f, 0.487f, 0.495f, 1f),
+            NormCell.rect(0.495f, 0.487f, 0.759f, 1f),
+            NormCell.rect(0.759f, 0.487f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_left_tall
+    ),
+    SEVEN_MIXED(
+        label = "上二中二下三",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.373f, 0.333f),
+            NormCell.rect(0.373f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 0.505f, 0.683f),
+            NormCell.rect(0.505f, 0.333f, 1f, 0.683f),
+            NormCell.rect(0f, 0.683f, 0.331f, 1f),
+            NormCell.rect(0.331f, 0.683f, 0.685f, 1f),
+            NormCell.rect(0.685f, 0.683f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_mixed
+    ),
+    SEVEN_LEFT_THREE(
+        label = "左三右四",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.333f, 0.325f),
+            NormCell.rect(0.333f, 0f, 0.735f, 0.553f),
+            NormCell.rect(0.735f, 0f, 1f, 0.553f),
+            NormCell.rect(0f, 0.325f, 0.333f, 0.669f),
+            NormCell.rect(0f, 0.669f, 0.333f, 1f),
+            NormCell.rect(0.333f, 0.553f, 0.598f, 1f),
+            NormCell.rect(0.598f, 0.553f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_left_three
+    ),
+    SEVEN_BANDS(
+        label = "上二中三下二",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.315f, 0.331f),
+            NormCell.rect(0.315f, 0f, 1f, 0.331f),
+            NormCell.rect(0f, 0.331f, 0.315f, 0.680f),
+            NormCell.rect(0.315f, 0.331f, 0.659f, 0.680f),
+            NormCell.rect(0.659f, 0.331f, 1f, 0.680f),
+            NormCell.rect(0f, 0.680f, 0.659f, 1f),
+            NormCell.rect(0.659f, 0.680f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_bands
+    ),
+    SEVEN_BOTTOM_FULL(
+        label = "上六下一",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 1f / 3f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 1f / 3f),
+            NormCell.rect(2f / 3f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 1f / 3f, 2f / 3f),
+            NormCell.rect(1f / 3f, 1f / 3f, 2f / 3f, 2f / 3f),
+            NormCell.rect(2f / 3f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_bottom_full
+    ),
+    SEVEN_DIAGONAL(
+        label = "斜切二三二",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.537f to 0f, 0.477f to 0.332f, 0f to 0.310f),
+            NormCell.polygon(0.537f to 0f, 1f to 0f, 1f to 0.357f, 0.477f to 0.332f),
+            NormCell.polygon(0f to 0.310f, 0.267f to 0.322f, 0.327f to 0.684f, 0f to 0.701f),
+            NormCell.polygon(0.267f to 0.322f, 0.750f to 0.345f, 0.697f to 0.664f, 0.327f to 0.684f),
+            NormCell.polygon(0.750f to 0.345f, 1f to 0.357f, 1f to 0.648f, 0.697f to 0.664f),
+            NormCell.polygon(0f to 0.701f, 0.576f to 0.671f, 0.516f to 1f, 0f to 1f),
+            NormCell.polygon(0.576f to 0.671f, 1f to 0.648f, 1f to 1f, 0.516f to 1f),
+        ),
+        painterId = R.mipmap.seven_diagonal
+    ),
+    SEVEN_RIGHT_FOUR(
+        label = "左三右四叠",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.667f, 0.325f),
+            NormCell.rect(0.667f, 0f, 1f, 0.235f),
+            NormCell.rect(0.667f, 0.235f, 1f, 0.500f),
+            NormCell.rect(0f, 0.325f, 0.667f, 0.669f),
+            NormCell.rect(0.667f, 0.500f, 1f, 0.754f),
+            NormCell.rect(0f, 0.669f, 0.667f, 1f),
+            NormCell.rect(0.667f, 0.754f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_right_four
+    ),
+    SEVEN_MIDDLE_BAR(
+        label = "三通三",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 1f / 3f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 1f / 3f),
+            NormCell.rect(2f / 3f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 2f / 3f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_middle_bar
+    ),
+    SEVEN_RIGHT_ALIGN(
+        label = "右齐下三",
+        slotCount = 7,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.669f, 0.333f),
+            NormCell.rect(0.669f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 0.669f, 0.667f),
+            NormCell.rect(0.669f, 0.333f, 1f, 0.667f),
+            NormCell.rect(0f, 0.667f, 0.325f, 1f),
+            NormCell.rect(0.325f, 0.667f, 0.669f, 1f),
+            NormCell.rect(0.669f, 0.667f, 1f, 1f),
+        ),
+        painterId = R.mipmap.seven_right_align
     );
 
     companion object {
         fun defaultFor(photoCount: Int): CollageTemplate = when {
-            photoCount > 6 -> FOUR_GRID
+            photoCount > 7 -> FOUR_GRID
+            photoCount == 7 -> SEVEN_LEFT_TALL
             photoCount == 6 -> SIX_GRID
             photoCount == 5 -> FIVE_MIXED
             photoCount == 4 -> FOUR_GRID
