@@ -551,61 +551,30 @@ private fun BottomTools(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolButton(EditorTool.TEMPLATE, selected, stringResource(R.string.tool_template), onSelect)
-        ToolButton(EditorTool.BORDER, selected, stringResource(R.string.tool_border), onSelect)
-        ToolButton(EditorTool.RATIO, selected, stringResource(R.string.tool_ratio), onSelect)
-        ToolButton(EditorTool.BACKGROUND, selected, stringResource(R.string.tool_background), onSelect)
-    }
-}
-
-@Composable
-private fun ToolButton(
-    tool: EditorTool,
-    selected: EditorTool,
-    label: String,
-    onSelect: (EditorTool) -> Unit,
-) {
-    val active = tool == selected
-    val color = if (active) EditorBlue else Color.White
-    Column(
-        modifier = Modifier
-            .width(72.dp)
-            .fillMaxHeight()
-            .clickable { onSelect(tool) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Canvas(modifier = Modifier.size(24.dp)) {
-            val stroke = Stroke(width = 2.dp.toPx())
-            when (tool) {
-                EditorTool.TEMPLATE -> {
-                    drawRect(color, style = stroke)
-                    drawLine(color, Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height), 2.dp.toPx())
-                    drawLine(color, Offset(0f, size.height * 0.5f), Offset(size.width * 0.5f, size.height * 0.5f), 2.dp.toPx())
-                }
-                EditorTool.BORDER -> {
-                    drawLine(color, Offset(0f, size.height * 0.3f), Offset(size.width, size.height * 0.3f), 2.dp.toPx())
-                    drawLine(color, Offset(0f, size.height * 0.7f), Offset(size.width, size.height * 0.7f), 2.dp.toPx())
-                    drawCircle(color, radius = 3.dp.toPx(), center = Offset(size.width * 0.35f, size.height * 0.3f))
-                    drawCircle(color, radius = 3.dp.toPx(), center = Offset(size.width * 0.7f, size.height * 0.7f))
-                }
-                EditorTool.RATIO -> {
-                    drawRect(color, style = stroke)
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(size.width * 0.28f, size.height * 0.28f),
-                        size = Size(size.width * 0.72f, size.height * 0.72f),
-                        style = stroke,
-                    )
-                }
-                EditorTool.BACKGROUND -> {
-                    drawRect(color, style = stroke)
-                    drawLine(color, Offset(size.width * 0.2f, size.height * 0.8f), Offset(size.width * 0.8f, size.height * 0.2f), 2.dp.toPx())
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(text = label, color = color, fontSize = 12.sp)
+        PhotoToolButton(
+            label = stringResource(R.string.tool_template),
+            active = selected == EditorTool.TEMPLATE,
+            onClick = { onSelect(EditorTool.TEMPLATE) },
+            iconRes = R.mipmap.tool_template,
+        )
+        PhotoToolButton(
+            label = stringResource(R.string.tool_border),
+            active = selected == EditorTool.BORDER,
+            onClick = { onSelect(EditorTool.BORDER) },
+            iconRes = R.mipmap.tool_border,
+        )
+        PhotoToolButton(
+            label = stringResource(R.string.tool_ratio),
+            active = selected == EditorTool.RATIO,
+            onClick = { onSelect(EditorTool.RATIO) },
+            iconRes = R.mipmap.tool_ratio,
+        )
+        PhotoToolButton(
+            label = stringResource(R.string.tool_background),
+            active = selected == EditorTool.BACKGROUND,
+            onClick = { onSelect(EditorTool.BACKGROUND) },
+            iconRes = R.mipmap.tool_background,
+        )
     }
 }
 
