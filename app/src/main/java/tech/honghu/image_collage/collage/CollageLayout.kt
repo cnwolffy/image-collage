@@ -1153,11 +1153,172 @@ enum class CollageTemplate(
             NormCell.polygon(0.548f to 0.779f, 1f to 0.738f, 1f to 1f, 0.590f to 1f),
         ),
         painterId = R.mipmap.eight_diagonal
+    ),
+    NINE_MIXED(
+        label = "中心大图",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.389f, 0.235f),
+            NormCell.rect(0.389f, 0f, 0.759f, 0.235f),
+            NormCell.rect(0.759f, 0f, 1f, 0.410f),
+            NormCell.rect(0f, 0.235f, 0.246f, 0.606f),
+            NormCell.rect(0.246f, 0.235f, 0.759f, 0.778f),
+            NormCell.rect(0.759f, 0.410f, 1f, 0.778f),
+            NormCell.rect(0f, 0.606f, 0.246f, 1f),
+            NormCell.rect(0.246f, 0.778f, 0.648f, 1f),
+            NormCell.rect(0.648f, 0.778f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_mixed
+    ),
+    NINE_GRID(
+        label = "九宫格",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 1f / 3f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 1f / 3f),
+            NormCell.rect(2f / 3f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 1f / 3f, 2f / 3f),
+            NormCell.rect(1f / 3f, 1f / 3f, 2f / 3f, 2f / 3f),
+            NormCell.rect(2f / 3f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 2f / 3f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_grid
+    ),
+    NINE_FRAME(
+        label = "回字九格",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.225f, 0.238f),
+            NormCell.rect(0.225f, 0f, 0.770f, 0.238f),
+            NormCell.rect(0.770f, 0f, 1f, 0.238f),
+            NormCell.rect(0f, 0.238f, 0.225f, 0.762f),
+            NormCell.rect(0.225f, 0.238f, 0.770f, 0.762f),
+            NormCell.rect(0.770f, 0.238f, 1f, 0.762f),
+            NormCell.rect(0f, 0.762f, 0.225f, 1f),
+            NormCell.rect(0.225f, 0.762f, 0.770f, 1f),
+            NormCell.rect(0.770f, 0.762f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_frame
+    ),
+    NINE_DIAGONAL(
+        label = "斜切九宫",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.262f to 0f, 0.313f to 0.354f, 0f to 0.394f),
+            NormCell.polygon(0.262f to 0f, 0.608f to 0f, 0.652f to 0.311f, 0.313f to 0.354f),
+            NormCell.polygon(0.608f to 0f, 1f to 0f, 1f to 0.267f, 0.652f to 0.311f),
+            NormCell.polygon(0f to 0.394f, 0.313f to 0.354f, 0.360f to 0.684f, 0f to 0.728f),
+            NormCell.polygon(0.313f to 0.354f, 0.652f to 0.311f, 0.698f to 0.642f, 0.360f to 0.684f),
+            NormCell.polygon(0.652f to 0.311f, 1f to 0.267f, 1f to 0.606f, 0.698f to 0.642f),
+            NormCell.polygon(0f to 0.728f, 0.360f to 0.684f, 0.405f to 1f, 0f to 1f),
+            NormCell.polygon(0.360f to 0.684f, 0.698f to 0.642f, 0.749f to 1f, 0.405f to 1f),
+            NormCell.polygon(0.698f to 0.642f, 1f to 0.606f, 1f to 1f, 0.749f to 1f),
+        ),
+        painterId = R.mipmap.nine_diagonal
+    ),
+    NINE_BANDS(
+        label = "三二四",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 0.331f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 0.331f),
+            NormCell.rect(2f / 3f, 0f, 1f, 0.331f),
+            NormCell.rect(0f, 0.331f, 0.497f, 0.675f),
+            NormCell.rect(0.497f, 0.331f, 1f, 0.675f),
+            NormCell.rect(0f, 0.675f, 0.238f, 1f),
+            NormCell.rect(0.238f, 0.675f, 0.497f, 1f),
+            NormCell.rect(0.497f, 0.675f, 0.751f, 1f),
+            NormCell.rect(0.751f, 0.675f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_bands
+    ),
+    NINE_LEFT_TALL(
+        label = "左高右六",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.249f, 0.675f),
+            NormCell.rect(0.249f, 0f, 0.492f, 0.331f),
+            NormCell.rect(0.492f, 0f, 0.757f, 0.331f),
+            NormCell.rect(0.757f, 0f, 1f, 0.331f),
+            NormCell.rect(0.249f, 0.331f, 0.492f, 0.675f),
+            NormCell.rect(0.492f, 0.331f, 0.757f, 0.675f),
+            NormCell.rect(0.757f, 0.331f, 1f, 0.675f),
+            NormCell.rect(0f, 0.675f, 0.360f, 1f),
+            NormCell.rect(0.360f, 0.675f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_left_tall
+    ),
+    NINE_CENTER(
+        label = "中大右三",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.497f, 0.235f),
+            NormCell.rect(0.497f, 0f, 1f, 0.235f),
+            NormCell.rect(0f, 0.235f, 0.672f, 0.759f),
+            NormCell.rect(0.672f, 0.235f, 1f, 0.421f),
+            NormCell.rect(0.672f, 0.421f, 1f, 0.585f),
+            NormCell.rect(0.672f, 0.585f, 1f, 0.759f),
+            NormCell.rect(0f, 0.759f, 0.328f, 1f),
+            NormCell.rect(0.328f, 0.759f, 0.672f, 1f),
+            NormCell.rect(0.672f, 0.759f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_center
+    ),
+    NINE_TOP_SPLIT(
+        label = "上大下六",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.667f, 0.484f),
+            NormCell.rect(0.667f, 0f, 1f, 0.235f),
+            NormCell.rect(0.667f, 0.235f, 1f, 0.484f),
+            NormCell.rect(0f, 0.484f, 0.333f, 0.749f),
+            NormCell.rect(0.333f, 0.484f, 0.667f, 0.749f),
+            NormCell.rect(0.667f, 0.484f, 1f, 0.749f),
+            NormCell.rect(0f, 0.749f, 0.333f, 1f),
+            NormCell.rect(0.333f, 0.749f, 0.667f, 1f),
+            NormCell.rect(0.667f, 0.749f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_top_split
+    ),
+    NINE_ROWS(
+        label = "上三下双",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.325f, 0.249f),
+            NormCell.rect(0.325f, 0f, 0.669f, 0.249f),
+            NormCell.rect(0.669f, 0f, 1f, 0.249f),
+            NormCell.rect(0f, 0.249f, 0.516f, 0.492f),
+            NormCell.rect(0.516f, 0.249f, 1f, 0.492f),
+            NormCell.rect(0f, 0.492f, 0.516f, 0.757f),
+            NormCell.rect(0.516f, 0.492f, 1f, 0.757f),
+            NormCell.rect(0f, 0.757f, 0.516f, 1f),
+            NormCell.rect(0.516f, 0.757f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_rows
+    ),
+    NINE_LEFT_COLUMN(
+        label = "左一右八",
+        slotCount = 9,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.201f, 1f),
+            NormCell.rect(0.201f, 0f, 0.402f, 0.484f),
+            NormCell.rect(0.402f, 0f, 0.614f, 0.484f),
+            NormCell.rect(0.614f, 0f, 0.820f, 0.484f),
+            NormCell.rect(0.820f, 0f, 1f, 0.484f),
+            NormCell.rect(0.201f, 0.484f, 0.402f, 1f),
+            NormCell.rect(0.402f, 0.484f, 0.614f, 1f),
+            NormCell.rect(0.614f, 0.484f, 0.820f, 1f),
+            NormCell.rect(0.820f, 0.484f, 1f, 1f),
+        ),
+        painterId = R.mipmap.nine_left_column
     );
 
     companion object {
         fun defaultFor(photoCount: Int): CollageTemplate = when {
-            photoCount > 8 -> FOUR_GRID
+            photoCount > 9 -> FOUR_GRID
+            photoCount == 9 -> NINE_MIXED
             photoCount == 8 -> EIGHT_SIDE_STACKS
             photoCount == 7 -> SEVEN_LEFT_TALL
             photoCount == 6 -> SIX_GRID

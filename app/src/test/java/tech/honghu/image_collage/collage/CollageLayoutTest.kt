@@ -246,6 +246,30 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun ninePhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(9)
+        assertEquals(
+            listOf(
+                CollageTemplate.NINE_MIXED,
+                CollageTemplate.NINE_GRID,
+                CollageTemplate.NINE_FRAME,
+                CollageTemplate.NINE_DIAGONAL,
+                CollageTemplate.NINE_BANDS,
+                CollageTemplate.NINE_LEFT_TALL,
+                CollageTemplate.NINE_CENTER,
+                CollageTemplate.NINE_TOP_SPLIT,
+                CollageTemplate.NINE_ROWS,
+                CollageTemplate.NINE_LEFT_COLUMN,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 9 && it.slotCount == 9 })
+        assertEquals(CollageTemplate.NINE_MIXED, CollageTemplate.defaultFor(9))
+        assertEquals(CollageTemplate.NINE_MIXED, CollageTemplate.resolve(9, CollageTemplate.EIGHT_SIDE_STACKS))
+        assertEquals(CollageTemplate.NINE_MIXED, CollageTemplate.resolve(9, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,
