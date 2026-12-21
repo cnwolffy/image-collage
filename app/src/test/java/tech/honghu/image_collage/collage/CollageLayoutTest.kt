@@ -171,6 +171,31 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun sixPhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(6)
+        assertEquals(
+            listOf(
+                CollageTemplate.SIX_GRID,
+                CollageTemplate.SIX_MIXED,
+                CollageTemplate.SIX_TOP_THREE,
+                CollageTemplate.SIX_LEFT_THREE,
+                CollageTemplate.SIX_LARGE_CORNER,
+                CollageTemplate.SIX_ROWS,
+                CollageTemplate.SIX_NARROW_LEFT,
+                CollageTemplate.SIX_STAGGERED,
+                CollageTemplate.SIX_PROGRESSIVE,
+                CollageTemplate.SIX_GRID_DIAGONAL,
+                CollageTemplate.SIX_MOSAIC_DIAGONAL,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 6 && it.slotCount == 6 })
+        assertEquals(CollageTemplate.SIX_GRID, CollageTemplate.defaultFor(6))
+        assertEquals(CollageTemplate.SIX_GRID, CollageTemplate.resolve(6, CollageTemplate.FIVE_MIXED))
+        assertEquals(CollageTemplate.SIX_GRID, CollageTemplate.resolve(6, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,

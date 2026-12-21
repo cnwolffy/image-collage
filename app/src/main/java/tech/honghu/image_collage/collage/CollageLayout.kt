@@ -689,11 +689,155 @@ enum class CollageTemplate(
             NormCell.polygon(0f to 0.693f, 0.472f to 0.693f, 0.463f to 0.757f, 1f to 0.757f, 1f to 1f, 0f to 1f),
         ),
         painterId = R.mipmap.five_diagonal_split
+    ),
+    SIX_GRID(
+        label = "三列两行",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 0.5f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 0.5f),
+            NormCell.rect(2f / 3f, 0f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 0.5f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 0.5f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_grid
+    ),
+    SIX_MIXED(
+        label = "对角双大",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.495f, 0.640f),
+            NormCell.rect(0.495f, 0f, 0.765f, 0.365f),
+            NormCell.rect(0.765f, 0f, 1f, 0.365f),
+            NormCell.rect(0f, 0.640f, 0.246f, 1f),
+            NormCell.rect(0.246f, 0.640f, 0.495f, 1f),
+            NormCell.rect(0.495f, 0.365f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_mixed
+    ),
+    SIX_TOP_THREE(
+        label = "上三左高",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.331f, 0.317f),
+            NormCell.rect(0.331f, 0f, 0.675f, 0.317f),
+            NormCell.rect(0.675f, 0f, 1f, 0.317f),
+            NormCell.rect(0f, 0.317f, 0.331f, 1f),
+            NormCell.rect(0.331f, 0.317f, 1f, 0.667f),
+            NormCell.rect(0.331f, 0.667f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_top_three
+    ),
+    SIX_LEFT_THREE(
+        label = "左三右三",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.317f, 0.325f),
+            NormCell.rect(0.317f, 0f, 1f, 0.569f),
+            NormCell.rect(0f, 0.325f, 0.317f, 0.669f),
+            NormCell.rect(0f, 0.669f, 0.317f, 1f),
+            NormCell.rect(0.317f, 0.569f, 0.672f, 1f),
+            NormCell.rect(0.672f, 0.569f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_left_three
+    ),
+    SIX_LARGE_CORNER(
+        label = "左上大下三",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.667f, 0.675f),
+            NormCell.rect(0.667f, 0f, 1f, 0.331f),
+            NormCell.rect(0.667f, 0.331f, 1f, 0.675f),
+            NormCell.rect(0f, 0.675f, 0.333f, 1f),
+            NormCell.rect(0.333f, 0.675f, 0.667f, 1f),
+            NormCell.rect(0.667f, 0.675f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_large_corner
+    ),
+    SIX_ROWS(
+        label = "两列三行",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 1f / 3f),
+            NormCell.rect(0.5f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 0.5f, 2f / 3f),
+            NormCell.rect(0.5f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 0.5f, 1f),
+            NormCell.rect(0.5f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_rows
+    ),
+    SIX_NARROW_LEFT(
+        label = "左窄三行",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.333f, 1f / 3f),
+            NormCell.rect(0.333f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 0.333f, 2f / 3f),
+            NormCell.rect(0.333f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 0.333f, 1f),
+            NormCell.rect(0.333f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_narrow_left
+    ),
+    SIX_STAGGERED(
+        label = "交错三行",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.683f, 1f / 3f),
+            NormCell.rect(0.683f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 0.344f, 2f / 3f),
+            NormCell.rect(0.344f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 0.688f, 1f),
+            NormCell.rect(0.688f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_staggered
+    ),
+    SIX_PROGRESSIVE(
+        label = "渐宽三行",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.339f, 1f / 3f),
+            NormCell.rect(0.339f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 0.508f, 2f / 3f),
+            NormCell.rect(0.508f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 0.683f, 1f),
+            NormCell.rect(0.683f, 2f / 3f, 1f, 1f),
+        ),
+        painterId = R.mipmap.six_progressive
+    ),
+    SIX_GRID_DIAGONAL(
+        label = "斜切六宫",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.542f to 0f, 0.511f to 0.339f, 0f to 0.299f),
+            NormCell.polygon(0.542f to 0f, 1f to 0f, 1f to 0.299f, 0.511f to 0.339f),
+            NormCell.polygon(0f to 0.299f, 0.511f to 0.339f, 0.537f to 0.674f, 0f to 0.717f),
+            NormCell.polygon(0.511f to 0.339f, 1f to 0.299f, 1f to 0.712f, 0.537f to 0.674f),
+            NormCell.polygon(0f to 0.717f, 0.537f to 0.674f, 0.511f to 1f, 0f to 1f),
+            NormCell.polygon(0.537f to 0.674f, 1f to 0.712f, 1f to 1f, 0.511f to 1f),
+        ),
+        painterId = R.mipmap.six_grid_diagonal
+    ),
+    SIX_MOSAIC_DIAGONAL(
+        label = "斜切拼贴",
+        slotCount = 6,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.421f to 0f, 0.337f to 0.477f, 0f to 0.415f),
+            NormCell.polygon(0.421f to 0f, 1f to 0f, 1f to 0.294f, 0.389f to 0.176f),
+            NormCell.polygon(0f to 0.415f, 0.337f to 0.477f, 0.654f to 0.534f, 0.599f to 0.825f, 0f to 0.714f),
+            NormCell.polygon(0.389f to 0.176f, 1f to 0.294f, 1f to 0.601f, 0.654f to 0.534f, 0.337f to 0.477f),
+            NormCell.polygon(0f to 0.714f, 0.599f to 0.825f, 0.569f to 1f, 0f to 1f),
+            NormCell.polygon(0.654f to 0.534f, 1f to 0.601f, 1f to 1f, 0.569f to 1f, 0.599f to 0.825f),
+        ),
+        painterId = R.mipmap.six_mosaic_diagonal
     );
 
     companion object {
         fun defaultFor(photoCount: Int): CollageTemplate = when {
-            photoCount >= 6 -> FOUR_GRID
+            photoCount > 6 -> FOUR_GRID
+            photoCount == 6 -> SIX_GRID
             photoCount == 5 -> FIVE_MIXED
             photoCount == 4 -> FOUR_GRID
             photoCount == 3 -> THREE_LEFT
