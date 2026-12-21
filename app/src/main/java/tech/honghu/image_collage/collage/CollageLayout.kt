@@ -1,23 +1,68 @@
 package tech.honghu.image_collage.collage
 
-data class NormRect(
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float,
+import tech.honghu.image_collage.R
+import kotlin.math.abs
+import kotlin.math.hypot
+
+data class NormPoint(
+    val x: Float,
+    val y: Float,
 )
 
-data class LayoutRect(
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float,
+data class NormCell(
+    val points: List<NormPoint>,
 ) {
+    companion object {
+        fun rect(left: Float, top: Float, right: Float, bottom: Float): NormCell = NormCell(
+            listOf(
+                NormPoint(left, top),
+                NormPoint(right, top),
+                NormPoint(right, bottom),
+                NormPoint(left, bottom),
+            ),
+        )
+
+        fun polygon(vararg points: Pair<Float, Float>): NormCell =
+            NormCell(points.map { NormPoint(it.first, it.second) })
+    }
+}
+
+data class LayoutPoint(
+    val x: Float,
+    val y: Float,
+)
+
+data class LayoutCell(
+    val points: List<LayoutPoint>,
+) {
+    val left: Float get() = points.minOf { it.x }
+    val top: Float get() = points.minOf { it.y }
+    val right: Float get() = points.maxOf { it.x }
+    val bottom: Float get() = points.maxOf { it.y }
     val width: Float get() = right - left
     val height: Float get() = bottom - top
+    val isAxisAlignedRect: Boolean
+        get() {
+            if (points.size != 4) return false
+            val uniqueX = points.map { (it.x * 10f).toInt() }.toSet()
+            val uniqueY = points.map { (it.y * 10f).toInt() }.toSet()
+            return uniqueX.size == 2 && uniqueY.size == 2
+        }
 
-    fun contains(x: Float, y: Float): Boolean =
-        x in left..right && y in top..bottom
+    fun contains(x: Float, y: Float): Boolean {
+        if (points.size < 3) return false
+        var inside = false
+        var j = points.lastIndex
+        for (i in points.indices) {
+            val pi = points[i]
+            val pj = points[j]
+            val intersect = ((pi.y > y) != (pj.y > y)) &&
+                (x < (pj.x - pi.x) * (y - pi.y) / ((pj.y - pi.y).takeIf { abs(it) > 0.0001f } ?: 0.0001f) + pi.x)
+            if (intersect) inside = !inside
+            j = i
+        }
+        return inside
+    }
 }
 
 enum class CollageRatio(
@@ -40,89 +85,205 @@ enum class CollageRatio(
 }
 
 enum class CollageTemplate(
+    val label: String,
     val slotCount: Int,
-    val cells: List<NormRect>,
+    val cells: List<NormCell>,
+    var painterId: Int
 ) {
     TWO_COLUMNS(
+        label = "左右均分",
         slotCount = 2,
         cells = listOf(
-            NormRect(0f, 0f, 0.5f, 1f),
-            NormRect(0.5f, 0f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f),
         ),
+        painterId =  R.mipmap.two_columns
     ),
     TWO_ROWS(
+        label = "上下均分",
         slotCount = 2,
         cells = listOf(
-            NormRect(0f, 0f, 1f, 0.5f),
-            NormRect(0f, 0.5f, 1f, 1f),
+            NormCell.rect(0f, 0f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 1f, 1f),
         ),
+        painterId =  R.mipmap.two_rows
     ),
+    TWO_COLUMNS_WIDE_LEFT(
+        label = "左宽右窄",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 0f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_columns_wide_left
+    ),
+    TWO_ROWS_TALL_TOP(
+        label = "上高下矮",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_rows_tall_top
+    ),
+    TWO_COLUMNS_WIDE_RIGHT(
+        label = "左窄右宽",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 0f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_columns_wide_right
+    ),
+    TWO_ROWS_DIAGONAL(
+        label = "横向斜切",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.42f, 0f to 0.58f),
+            NormCell.polygon(0f to 0.58f, 1f to 0.42f, 1f to 1f, 0f to 1f),
+        ),
+        painterId =  R.mipmap.two_rows_diagonal
+    ),
+    TWO_COLUMNS_DIAGONAL(
+        label = "纵向斜切",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.42f to 0f, 0.58f to 1f, 0f to 1f),
+            NormCell.polygon(0.42f to 0f, 1f to 0f, 1f to 1f, 0.58f to 1f),
+        ),
+        painterId =  R.mipmap.two_columns_diagonal
+    ),
+    TWO_ROWS_TALL_BOTTOM(
+        label = "上矮下高",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_rows_tall_bottom
+    ),
+    TWO_COLUMNS_WIDER_LEFT(
+        label = "左宽右窄 3:1",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.75f, 1f),
+            NormCell.rect(0.75f, 0f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_columns_wider_left
+    ),
+    TWO_ROWS_TALLER_TOP(
+        label = "上高下矮 3:1",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.75f),
+            NormCell.rect(0f, 0.75f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_rows_taller_top
+    ),
+    TWO_COLUMNS_WIDER_RIGHT(
+        label = "左窄右宽 1:3",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.25f, 1f),
+            NormCell.rect(0.25f, 0f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_columns_wider_right
+    ),
+    TWO_ROWS_TALLER_BOTTOM(
+        label = "上矮下高 1:3",
+        slotCount = 2,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.25f),
+            NormCell.rect(0f, 0.25f, 1f, 1f),
+        ),
+        painterId =  R.mipmap.two_rows_taller_bottom
+    ),
+
+
+
+
     THREE_LEFT(
+        label = "左大右双",
         slotCount = 3,
         cells = listOf(
-            NormRect(0f, 0f, 0.5f, 1f),
-            NormRect(0.5f, 0f, 1f, 0.5f),
-            NormRect(0.5f, 0.5f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 0.5f),
+            NormCell.rect(0.5f, 0.5f, 1f, 1f),
         ),
+        painterId = 0
     ),
     THREE_RIGHT(
+        label = "左双右大",
         slotCount = 3,
         cells = listOf(
-            NormRect(0f, 0f, 0.5f, 0.5f),
-            NormRect(0f, 0.5f, 0.5f, 1f),
-            NormRect(0.5f, 0f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.5f, 0.5f),
+            NormCell.rect(0f, 0.5f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f),
         ),
+        painterId = 0
     ),
     THREE_TOP(
+        label = "上大下双",
         slotCount = 3,
         cells = listOf(
-            NormRect(0f, 0f, 1f, 0.5f),
-            NormRect(0f, 0.5f, 0.5f, 1f),
-            NormRect(0.5f, 0.5f, 1f, 1f),
+            NormCell.rect(0f, 0f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0.5f, 1f, 1f),
         ),
+        painterId = 0
     ),
     THREE_ROWS(
+        label = "三行均分",
         slotCount = 3,
         cells = listOf(
-            NormRect(0f, 0f, 1f, 1f / 3f),
-            NormRect(0f, 1f / 3f, 1f, 2f / 3f),
-            NormRect(0f, 2f / 3f, 1f, 1f),
+            NormCell.rect(0f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0f, 2f / 3f, 1f, 1f),
         ),
+        painterId = 0
     ),
     THREE_COLUMNS(
+        label = "三列均分",
         slotCount = 3,
         cells = listOf(
-            NormRect(0f, 0f, 1f / 3f, 1f),
-            NormRect(1f / 3f, 0f, 2f / 3f, 1f),
-            NormRect(2f / 3f, 0f, 1f, 1f),
+            NormCell.rect(0f, 0f, 1f / 3f, 1f),
+            NormCell.rect(1f / 3f, 0f, 2f / 3f, 1f),
+            NormCell.rect(2f / 3f, 0f, 1f, 1f),
         ),
+        painterId = 0
     ),
     FOUR_GRID(
+        label = "四宫格",
         slotCount = 4,
         cells = listOf(
-            NormRect(0f, 0f, 0.5f, 0.5f),
-            NormRect(0.5f, 0f, 1f, 0.5f),
-            NormRect(0f, 0.5f, 0.5f, 1f),
-            NormRect(0.5f, 0.5f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.5f, 0.5f),
+            NormCell.rect(0.5f, 0f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0.5f, 1f, 1f),
         ),
+        painterId = 0
     ),
     FOUR_LEFT(
+        label = "左大右三",
         slotCount = 4,
         cells = listOf(
-            NormRect(0f, 0f, 0.5f, 1f),
-            NormRect(0.5f, 0f, 1f, 1f / 3f),
-            NormRect(0.5f, 1f / 3f, 1f, 2f / 3f),
-            NormRect(0.5f, 2f / 3f, 1f, 1f),
+            NormCell.rect(0f, 0f, 0.5f, 1f),
+            NormCell.rect(0.5f, 0f, 1f, 1f / 3f),
+            NormCell.rect(0.5f, 1f / 3f, 1f, 2f / 3f),
+            NormCell.rect(0.5f, 2f / 3f, 1f, 1f),
         ),
+        painterId = 0
     ),
     FOUR_ROWS(
+        label = "四行均分",
         slotCount = 4,
         cells = listOf(
-            NormRect(0f, 0f, 1f, 0.25f),
-            NormRect(0f, 0.25f, 1f, 0.5f),
-            NormRect(0f, 0.5f, 1f, 0.75f),
-            NormRect(0f, 0.75f, 1f, 1f),
+            NormCell.rect(0f, 0f, 1f, 0.25f),
+            NormCell.rect(0f, 0.25f, 1f, 0.5f),
+            NormCell.rect(0f, 0.5f, 1f, 0.75f),
+            NormCell.rect(0f, 0.75f, 1f, 1f),
         ),
+        painterId = 0
     );
 
     companion object {
@@ -132,31 +293,132 @@ enum class CollageTemplate(
             else -> TWO_COLUMNS
         }
 
-        fun availableFor(photoCount: Int): List<CollageTemplate> =
-            entries.filter { photoCount >= it.slotCount }
+        fun availableFor(photoCount: Int): List<CollageTemplate> {
+            val exact = entries.filter { it.slotCount == photoCount }
+            return exact.ifEmpty { entries.filter { photoCount >= it.slotCount } }
+        }
+
+        fun resolve(photoCount: Int, current: CollageTemplate): CollageTemplate =
+            current.takeIf { it in availableFor(photoCount) } ?: defaultFor(photoCount)
     }
 }
 
 fun layoutCollage(
     canvasWidth: Float,
     canvasHeight: Float,
-    cells: List<NormRect>,
+    cells: List<NormCell>,
     outerFraction: Float,
     innerFraction: Float,
-): List<LayoutRect> {
+): List<LayoutCell> {
     val shortSide = minOf(canvasWidth, canvasHeight)
     val outer = (outerFraction.coerceIn(0f, 0.12f) * shortSide).coerceAtMost(shortSide * 0.18f)
     val inner = (innerFraction.coerceIn(0f, 0.12f) * shortSide).coerceAtMost(shortSide * 0.18f)
     return cells.map { cell ->
-        val left = cell.left * canvasWidth + if (cell.left <= 0.001f) outer else inner / 2f
-        val top = cell.top * canvasHeight + if (cell.top <= 0.001f) outer else inner / 2f
-        val right = cell.right * canvasWidth - if (cell.right >= 0.999f) outer else inner / 2f
-        val bottom = cell.bottom * canvasHeight - if (cell.bottom >= 0.999f) outer else inner / 2f
-        LayoutRect(
-            left = left,
-            top = top,
-            right = right.coerceAtLeast(left + 1f),
-            bottom = bottom.coerceAtLeast(top + 1f),
-        )
+        val canvasPoints = cell.points.map { point ->
+            LayoutPoint(point.x * canvasWidth, point.y * canvasHeight)
+        }
+        LayoutCell(insetPolygon(canvasPoints, canvasWidth, canvasHeight, outer, inner))
     }
+}
+
+private fun insetPolygon(
+    points: List<LayoutPoint>,
+    canvasWidth: Float,
+    canvasHeight: Float,
+    outer: Float,
+    inner: Float,
+): List<LayoutPoint> {
+    if (points.size < 3) return points
+    val centroid = LayoutPoint(
+        x = points.map { it.x }.average().toFloat(),
+        y = points.map { it.y }.average().toFloat(),
+    )
+    val offsetLines = points.indices.map { index ->
+        val start = points[index]
+        val end = points[(index + 1) % points.size]
+        val inset = if (edgeOnCanvasBoundary(start, end, canvasWidth, canvasHeight)) outer else inner / 2f
+        offsetLine(start, end, inset, centroid)
+    }
+    return points.indices.map { index ->
+        val previous = offsetLines[(index - 1 + offsetLines.size) % offsetLines.size]
+        val current = offsetLines[index]
+        intersectLines(previous, current) ?: LayoutPoint(
+            x = ((previous.x2 + current.x1) / 2f).coerceIn(0f, canvasWidth),
+            y = ((previous.y2 + current.y1) / 2f).coerceIn(0f, canvasHeight),
+        )
+    }.map { point ->
+        LayoutPoint(
+            x = point.x.coerceIn(0f, canvasWidth),
+            y = point.y.coerceIn(0f, canvasHeight),
+        )
+    }.let { inset ->
+        if (polygonArea(inset) < 1f) points else inset
+    }
+}
+
+private data class OffsetLine(
+    val x1: Float,
+    val y1: Float,
+    val x2: Float,
+    val y2: Float,
+)
+
+private fun edgeOnCanvasBoundary(
+    start: LayoutPoint,
+    end: LayoutPoint,
+    canvasWidth: Float,
+    canvasHeight: Float,
+): Boolean {
+    val epsilon = 0.75f
+    val onLeft = abs(start.x) <= epsilon && abs(end.x) <= epsilon
+    val onRight = abs(start.x - canvasWidth) <= epsilon && abs(end.x - canvasWidth) <= epsilon
+    val onTop = abs(start.y) <= epsilon && abs(end.y) <= epsilon
+    val onBottom = abs(start.y - canvasHeight) <= epsilon && abs(end.y - canvasHeight) <= epsilon
+    return onLeft || onRight || onTop || onBottom
+}
+
+private fun offsetLine(
+    start: LayoutPoint,
+    end: LayoutPoint,
+    distance: Float,
+    centroid: LayoutPoint,
+): OffsetLine {
+    val dx = end.x - start.x
+    val dy = end.y - start.y
+    val length = hypot(dx, dy).coerceAtLeast(0.0001f)
+    var nx = -dy / length
+    var ny = dx / length
+    val midX = (start.x + end.x) / 2f
+    val midY = (start.y + end.y) / 2f
+    if ((centroid.x - midX) * nx + (centroid.y - midY) * ny < 0f) {
+        nx = -nx
+        ny = -ny
+    }
+    return OffsetLine(
+        x1 = start.x + nx * distance,
+        y1 = start.y + ny * distance,
+        x2 = end.x + nx * distance,
+        y2 = end.y + ny * distance,
+    )
+}
+
+private fun intersectLines(first: OffsetLine, second: OffsetLine): LayoutPoint? {
+    val d = (first.x1 - first.x2) * (second.y1 - second.y2) - (first.y1 - first.y2) * (second.x1 - second.x2)
+    if (abs(d) < 0.0001f) return null
+    val t = ((first.x1 - second.x1) * (second.y1 - second.y2) - (first.y1 - second.y1) * (second.x1 - second.x2)) / d
+    return LayoutPoint(
+        x = first.x1 + t * (first.x2 - first.x1),
+        y = first.y1 + t * (first.y2 - first.y1),
+    )
+}
+
+private fun polygonArea(points: List<LayoutPoint>): Float {
+    if (points.size < 3) return 0f
+    var area = 0f
+    for (i in points.indices) {
+        val current = points[i]
+        val next = points[(i + 1) % points.size]
+        area += current.x * next.y - next.x * current.y
+    }
+    return abs(area) / 2f
 }

@@ -74,8 +74,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             val nextTemplate = if (previous.isEmpty()) {
                 CollageTemplate.defaultFor(loaded.size)
             } else {
-                _uiState.value.template.takeIf { loaded.size >= it.slotCount }
-                    ?: CollageTemplate.defaultFor(loaded.size)
+                CollageTemplate.resolve(loaded.size, _uiState.value.template)
             }
             _uiState.update {
                 it.copy(
@@ -94,7 +93,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTemplate(template: CollageTemplate) {
-        if (_uiState.value.photos.size < template.slotCount) return
+        if (template !in CollageTemplate.availableFor(_uiState.value.photos.size)) return
         _uiState.update { it.copy(template = template, selectedCell = null, waitingForSwap = false) }
     }
 
@@ -184,8 +183,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             _uiState.value = CollageUiState(message = needMoreMessage)
             return
         }
-        val nextTemplate = state.template.takeIf { photos.size >= it.slotCount }
-            ?: CollageTemplate.defaultFor(photos.size)
+        val nextTemplate = CollageTemplate.resolve(photos.size, state.template)
         _uiState.update {
             it.copy(
                 photos = photos,

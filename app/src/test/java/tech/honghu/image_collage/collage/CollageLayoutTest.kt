@@ -1,6 +1,7 @@
 package tech.honghu.image_collage.collage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -52,5 +53,57 @@ class CollageLayoutTest {
         assertEquals(900f, cells[0].right, 0.01f)
         assertEquals(1600f, cells[1].bottom, 0.01f)
         assertEquals(800f, cells[0].bottom, 0.01f)
+    }
+
+    @Test
+    fun twoPhotosOnlyShowTwoSlotTemplates() {
+        val templates = CollageTemplate.availableFor(2)
+
+        assertTrue(templates.isNotEmpty())
+        assertTrue(templates.all { it.slotCount == 2 })
+        assertTrue(templates.contains(CollageTemplate.TWO_COLUMNS))
+        assertTrue(templates.contains(CollageTemplate.TWO_ROWS))
+        assertTrue(templates.contains(CollageTemplate.TWO_COLUMNS_WIDE_LEFT))
+        assertTrue(templates.contains(CollageTemplate.TWO_ROWS_TALL_TOP))
+        assertTrue(templates.contains(CollageTemplate.TWO_COLUMNS_WIDE_RIGHT))
+        assertTrue(templates.contains(CollageTemplate.TWO_ROWS_DIAGONAL))
+        assertTrue(templates.contains(CollageTemplate.TWO_COLUMNS_DIAGONAL))
+        assertFalse(templates.any { it.slotCount != 2 })
+        assertEquals("左右均分", CollageTemplate.TWO_COLUMNS.label)
+        assertEquals("上下均分", CollageTemplate.TWO_ROWS.label)
+        assertEquals("左宽右窄", CollageTemplate.TWO_COLUMNS_WIDE_LEFT.label)
+        assertEquals("左窄右宽", CollageTemplate.TWO_COLUMNS_WIDE_RIGHT.label)
+        assertEquals("上高下矮", CollageTemplate.TWO_ROWS_TALL_TOP.label)
+        assertEquals("上矮下高", CollageTemplate.TWO_ROWS_TALL_BOTTOM.label)
+        assertEquals("横向斜切", CollageTemplate.TWO_ROWS_DIAGONAL.label)
+        assertEquals("纵向斜切", CollageTemplate.TWO_COLUMNS_DIAGONAL.label)
+        assertEquals("左宽右窄 3:1", CollageTemplate.TWO_COLUMNS_WIDER_LEFT.label)
+        assertEquals("上高下矮 3:1", CollageTemplate.TWO_ROWS_TALLER_TOP.label)
+    }
+
+    @Test
+    fun threeAndFourPhotosHideTwoSlotTemplates() {
+        assertTrue(CollageTemplate.availableFor(3).all { it.slotCount == 3 })
+        assertTrue(CollageTemplate.availableFor(4).all { it.slotCount == 4 })
+        assertEquals(CollageTemplate.TWO_COLUMNS, CollageTemplate.resolve(2, CollageTemplate.THREE_LEFT))
+        assertEquals(CollageTemplate.THREE_LEFT, CollageTemplate.resolve(3, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
+    fun diagonalTemplatesKeepTwoSeparateCells() {
+        val cells = layoutCollage(
+            canvasWidth = 1000f,
+            canvasHeight = 1000f,
+            cells = CollageTemplate.TWO_ROWS_DIAGONAL.cells,
+            outerFraction = 0.02f,
+            innerFraction = 0.02f,
+        )
+
+        assertEquals(2, cells.size)
+        assertTrue(cells.all { it.width > 0f && it.height > 0f })
+        assertTrue(cells[0].contains(500f, 200f))
+        assertTrue(cells[1].contains(500f, 800f))
+        assertFalse(cells[0].contains(500f, 800f))
+        assertFalse(cells[1].contains(500f, 200f))
     }
 }

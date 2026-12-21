@@ -55,11 +55,10 @@ object CollageRenderer {
             val radius = (cornerFraction.coerceIn(0f, 0.2f) * shortSide)
                 .coerceAtMost(min(dest.width(), dest.height()) / 2f)
             canvas.save()
-            if (radius > 0.5f) {
+            canvas.clipPath(cell.toAndroidPath())
+            if (cell.isAxisAlignedRect && radius > 0.5f) {
                 val path = Path().apply { addRoundRect(dest, radius, radius, Path.Direction.CW) }
                 canvas.clipPath(path)
-            } else {
-                canvas.clipRect(dest)
             }
             drawPhoto(canvas, photo, dest, paint)
             canvas.restore()
@@ -85,4 +84,13 @@ object CollageRenderer {
         }
         canvas.drawBitmap(bitmap, matrix, paint)
     }
+}
+
+fun LayoutCell.toAndroidPath(): Path {
+    val path = Path()
+    points.forEachIndexed { index, point ->
+        if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+    }
+    path.close()
+    return path
 }

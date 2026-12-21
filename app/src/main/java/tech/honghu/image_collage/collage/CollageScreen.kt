@@ -46,15 +46,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -119,8 +116,11 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
 
     fun saveCollage() {
         val needsLegacyPermission = Build.VERSION.SDK_INT <= 28 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) !=
+                PackageManager.PERMISSION_GRANTED
         if (needsLegacyPermission) {
             permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
@@ -341,6 +341,7 @@ private fun ToolPanel(
                 selected = state.template,
                 onSelect = onSelectTemplate,
             )
+
             EditorTool.BORDER -> BorderPanel(
                 outer = state.outerFraction,
                 inner = state.innerFraction,
@@ -349,6 +350,7 @@ private fun ToolPanel(
                 onInnerChange = onInnerChange,
                 onCornerChange = onCornerChange,
             )
+
             EditorTool.RATIO -> RatioStrip(selected = state.ratio, onSelect = onSelectRatio)
             EditorTool.BACKGROUND -> BackgroundStrip(
                 selected = state.background,
@@ -384,7 +386,16 @@ private fun TemplateStrip(
                     .clickable { onSelect(template) }
                     .padding(6.dp),
             ) {
-                TemplateThumb(template = template, selected = isSelected)
+                if(template.painterId>0){
+                    Image(
+                        painter = painterResource(template.painterId),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        colorFilter = ColorFilter.tint(if (isSelected) EditorBlue else Color.White),
+                    )
+                }else{
+                    TemplateThumb(template = template, selected = isSelected)
+                }
             }
         }
     }
@@ -394,16 +405,23 @@ private fun TemplateStrip(
 private fun TemplateThumb(template: CollageTemplate, selected: Boolean) {
     val color = if (selected) EditorBlue else Color.White
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val gap = 2.dp.toPx()
-        template.cells.forEach { cell ->
-            val left = cell.left * size.width + if (cell.left > 0f) gap / 2f else 0f
-            val top = cell.top * size.height + if (cell.top > 0f) gap / 2f else 0f
-            val right = cell.right * size.width - if (cell.right < 1f) gap / 2f else 0f
-            val bottom = cell.bottom * size.height - if (cell.bottom < 1f) gap / 2f else 0f
-            drawRect(
+        val laidOut = layoutCollage(
+            canvasWidth = size.width,
+            canvasHeight = size.height,
+            cells = template.cells,
+            outerFraction = 0.04f,
+            innerFraction = 0.08f,
+        )
+        laidOut.forEach { cell ->
+            val path = Path().apply {
+                cell.points.forEachIndexed { index, point ->
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
+                close()
+            }
+            drawPath(
+                path = path,
                 color = color,
-                topLeft = Offset(left, top),
-                size = Size((right - left).coerceAtLeast(1f), (bottom - top).coerceAtLeast(1f)),
                 style = Stroke(width = 2.dp.toPx()),
             )
         }
@@ -449,6 +467,7 @@ private fun BorderSlider(
                     colorFilter = ColorFilter.tint(Color.White),
                 )
             }
+
             BorderKind.INNER -> {
                 Image(
                     painter = painterResource(R.mipmap.tool_border_inner),
@@ -457,6 +476,7 @@ private fun BorderSlider(
                     colorFilter = ColorFilter.tint(Color.White),
                 )
             }
+
             BorderKind.CORNER -> {
                 Image(
                     painter = painterResource(R.mipmap.tool_border_corner),
@@ -599,13 +619,43 @@ private fun PhotoToolbar(
             onClick = onSwap,
             iconRes = R.mipmap.photo_swap,
         )
-        PhotoToolButton(stringResource(R.string.photo_fit), false, onFit,R.mipmap.photo_fit)
-        PhotoToolButton(stringResource(R.string.photo_crop), false, onComingSoon,R.mipmap.photo_crop,)
-        PhotoToolButton(stringResource(R.string.photo_filter), false, onComingSoon,R.mipmap.photo_filter)
-        PhotoToolButton(stringResource(R.string.photo_adjust), false, onComingSoon,R.mipmap.photo_adjust)
-        PhotoToolButton(stringResource(R.string.photo_mosaic), false, onComingSoon,R.mipmap.photo_mosaic)
-        PhotoToolButton(stringResource(R.string.photo_delete), false, onDelete,R.mipmap.photo_delete)
-        PhotoToolButton(stringResource(R.string.photo_rotate), false, onRotate,R.mipmap.photo_rotate)
+        PhotoToolButton(stringResource(R.string.photo_fit), false, onFit, R.mipmap.photo_fit)
+        PhotoToolButton(
+            stringResource(R.string.photo_crop),
+            false,
+            onComingSoon,
+            R.mipmap.photo_crop,
+        )
+        PhotoToolButton(
+            stringResource(R.string.photo_filter),
+            false,
+            onComingSoon,
+            R.mipmap.photo_filter
+        )
+        PhotoToolButton(
+            stringResource(R.string.photo_adjust),
+            false,
+            onComingSoon,
+            R.mipmap.photo_adjust
+        )
+        PhotoToolButton(
+            stringResource(R.string.photo_mosaic),
+            false,
+            onComingSoon,
+            R.mipmap.photo_mosaic
+        )
+        PhotoToolButton(
+            stringResource(R.string.photo_delete),
+            false,
+            onDelete,
+            R.mipmap.photo_delete
+        )
+        PhotoToolButton(
+            stringResource(R.string.photo_rotate),
+            false,
+            onRotate,
+            R.mipmap.photo_rotate
+        )
     }
 }
 
@@ -669,7 +719,13 @@ private fun CollagePreview(
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     Canvas(
         modifier = modifier
-            .pointerInput(state.template, state.ratio, state.outerFraction, state.innerFraction, state.selectedCell) {
+            .pointerInput(
+                state.template,
+                state.ratio,
+                state.outerFraction,
+                state.innerFraction,
+                state.selectedCell
+            ) {
                 detectTapGestures { offset ->
                     val cells = layoutCollage(
                         canvasWidth = size.width.toFloat(),
@@ -703,7 +759,14 @@ private fun CollagePreview(
             val photo = state.photos.getOrNull(index) ?: return@forEachIndexed
             val destWidth = cell.width
             val destHeight = cell.height
-            val radius = (state.cornerFraction * shortSide).coerceAtMost(min(destWidth, destHeight) / 2f)
+            val radius =
+                (state.cornerFraction * shortSide).coerceAtMost(min(destWidth, destHeight) / 2f)
+            val cellPath = Path().apply {
+                cell.points.forEachIndexed { pointIndex, point ->
+                    if (pointIndex == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
+                close()
+            }
             val drawPhoto = {
                 drawContext.canvas.nativeCanvas.let { native ->
                     CollageRenderer.drawPhoto(
@@ -714,27 +777,28 @@ private fun CollagePreview(
                     )
                 }
             }
-            if (radius > 0.5f) {
-                val path = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = cell.left,
-                            top = cell.top,
-                            right = cell.right,
-                            bottom = cell.bottom,
-                            cornerRadius = CornerRadius(radius, radius),
-                        ),
-                    )
+            clipPath(cellPath) {
+                if (cell.isAxisAlignedRect && radius > 0.5f) {
+                    val roundPath = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = cell.left,
+                                top = cell.top,
+                                right = cell.right,
+                                bottom = cell.bottom,
+                                cornerRadius = CornerRadius(radius, radius),
+                            ),
+                        )
+                    }
+                    clipPath(roundPath) { drawPhoto() }
+                } else {
+                    drawPhoto()
                 }
-                clipPath(path) { drawPhoto() }
-            } else {
-                clipRect(cell.left, cell.top, cell.right, cell.bottom) { drawPhoto() }
             }
             if (state.selectedCell == index) {
-                drawRect(
+                drawPath(
+                    path = cellPath,
                     color = EditorBlue,
-                    topLeft = Offset(cell.left, cell.top),
-                    size = Size(cell.width, cell.height),
                     style = Stroke(width = 3.dp.toPx()),
                 )
             }
