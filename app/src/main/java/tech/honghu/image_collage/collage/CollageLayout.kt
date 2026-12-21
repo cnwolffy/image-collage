@@ -509,11 +509,193 @@ enum class CollageTemplate(
             NormCell.polygon(0f to 0.77f, 1f to 0.83f, 1f to 1f, 0f to 1f),
         ),
         painterId = R.mipmap.four_rows_diagonal
+    ),
+    FIVE_MIXED(
+        label = "上宽右高",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.751f, 0.246f),
+            NormCell.rect(0.751f, 0f, 1f, 0.759f),
+            NormCell.rect(0f, 0.246f, 0.278f, 1f),
+            NormCell.rect(0.278f, 0.246f, 0.751f, 0.759f),
+            NormCell.rect(0.278f, 0.759f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_mixed
+    ),
+    FIVE_TOP_TWO(
+        label = "上二下三",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.5f, 0.534f),
+            NormCell.rect(0.5f, 0f, 1f, 0.534f),
+            NormCell.rect(0f, 0.534f, 0.325f, 1f),
+            NormCell.rect(0.325f, 0.534f, 0.669f, 1f),
+            NormCell.rect(0.669f, 0.534f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_top_two
+    ),
+    FIVE_LEFT_TWO(
+        label = "左二右三",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.429f, 0.505f),
+            NormCell.rect(0.429f, 0f, 1f, 0.331f),
+            NormCell.rect(0.429f, 0.331f, 1f, 0.675f),
+            NormCell.rect(0f, 0.505f, 0.429f, 1f),
+            NormCell.rect(0.429f, 0.675f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_left_two
+    ),
+    FIVE_RIGHT_FOUR(
+        label = "左大右四",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.704f, 1f),
+            NormCell.rect(0.704f, 0f, 1f, 0.241f),
+            NormCell.rect(0.704f, 0.241f, 1f, 0.505f),
+            NormCell.rect(0.704f, 0.505f, 1f, 0.765f),
+            NormCell.rect(0.704f, 0.765f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_right_four
+    ),
+    FIVE_BOTTOM_THREE(
+        label = "上二下三右齐",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.693f, 0.685f),
+            NormCell.rect(0.693f, 0f, 1f, 0.685f),
+            NormCell.rect(0f, 0.685f, 0.339f, 1f),
+            NormCell.rect(0.339f, 0.685f, 0.693f, 1f),
+            NormCell.rect(0.693f, 0.685f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_bottom_three
+    ),
+    FIVE_RIGHT_SPLIT(
+        label = "左大右双下二",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.614f, 0.675f),
+            NormCell.rect(0.614f, 0f, 1f, 0.331f),
+            NormCell.rect(0.614f, 0.331f, 1f, 0.675f),
+            NormCell.rect(0f, 0.675f, 0.333f, 1f),
+            NormCell.rect(0.333f, 0.675f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_right_split
+    ),
+    FIVE_LEFT_COLUMN(
+        label = "左一右四",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.333f, 1f),
+            NormCell.rect(0.333f, 0f, 0.698f, 0.516f),
+            NormCell.rect(0.698f, 0f, 1f, 0.516f),
+            NormCell.rect(0.333f, 0.516f, 0.698f, 1f),
+            NormCell.rect(0.698f, 0.516f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_left_column
+    ),
+    FIVE_MIDDLE_BAR(
+        label = "中通上下双",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.495f, 0.333f),
+            NormCell.rect(0.495f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 1f, 0.698f),
+            NormCell.rect(0f, 0.698f, 0.484f, 1f),
+            NormCell.rect(0.484f, 0.698f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_middle_bar
+    ),
+    FIVE_LEFT_SPLIT(
+        label = "左双右上双下大",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.325f, 0.667f),
+            NormCell.rect(0.325f, 0f, 0.669f, 0.386f),
+            NormCell.rect(0.669f, 0f, 1f, 0.386f),
+            NormCell.rect(0.325f, 0.386f, 1f, 1f),
+            NormCell.rect(0f, 0.667f, 0.325f, 1f),
+        ),
+        painterId = R.mipmap.five_left_split
+    ),
+    FIVE_BOTTOM_FULL(
+        label = "上四下一",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.516f, 0.302f),
+            NormCell.rect(0.516f, 0f, 1f, 0.302f),
+            NormCell.rect(0f, 0.302f, 0.516f, 0.667f),
+            NormCell.rect(0.516f, 0.302f, 1f, 0.667f),
+            NormCell.rect(0f, 0.667f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_bottom_full
+    ),
+    FIVE_CENTER_BAR(
+        label = "中通上左下右",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 0.315f, 0.333f),
+            NormCell.rect(0.315f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 1f, 0.698f),
+            NormCell.rect(0f, 0.698f, 0.685f, 1f),
+            NormCell.rect(0.685f, 0.698f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_center_bar
+    ),
+    FIVE_TOP_FULL(
+        label = "上一下四",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 0.484f, 0.698f),
+            NormCell.rect(0.484f, 0.333f, 1f, 0.698f),
+            NormCell.rect(0f, 0.698f, 0.484f, 1f),
+            NormCell.rect(0.484f, 0.698f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_top_full
+    ),
+    FIVE_STAGGERED(
+        label = "上下错位",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 0.333f),
+            NormCell.rect(0f, 0.333f, 0.320f, 0.677f),
+            NormCell.rect(0.320f, 0.333f, 1f, 0.677f),
+            NormCell.rect(0f, 0.677f, 0.685f, 1f),
+            NormCell.rect(0.685f, 0.677f, 1f, 1f),
+        ),
+        painterId = R.mipmap.five_staggered
+    ),
+    FIVE_DIAGONAL_ROWS(
+        label = "斜切三列",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 1f to 0f, 1f to 0.270f, 0f to 0.344f),
+            NormCell.polygon(0f to 0.344f, 0.321f to 0.320f, 0.385f to 0.718f, 0f to 0.693f),
+            NormCell.polygon(0.321f to 0.320f, 0.723f to 0.290f, 0.687f to 0.737f, 0.385f to 0.718f),
+            NormCell.polygon(0.723f to 0.290f, 1f to 0.270f, 1f to 0.757f, 0.687f to 0.737f),
+            NormCell.polygon(0f to 0.693f, 0.385f to 0.718f, 0.687f to 0.737f, 1f to 0.757f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.five_diagonal_rows
+    ),
+    FIVE_DIAGONAL_SPLIT(
+        label = "斜切上下",
+        slotCount = 5,
+        cells = listOf(
+            NormCell.polygon(0f to 0f, 0.568f to 0f, 0.531f to 0.270f, 0f to 0.270f),
+            NormCell.polygon(0.568f to 0f, 1f to 0f, 1f to 0.302f, 0.526f to 0.302f),
+            NormCell.polygon(0f to 0.270f, 0.531f to 0.270f, 0.472f to 0.693f, 0f to 0.693f),
+            NormCell.polygon(0.526f to 0.302f, 1f to 0.302f, 1f to 0.757f, 0.463f to 0.757f),
+            NormCell.polygon(0f to 0.693f, 0.472f to 0.693f, 0.463f to 0.757f, 1f to 0.757f, 1f to 1f, 0f to 1f),
+        ),
+        painterId = R.mipmap.five_diagonal_split
     );
 
     companion object {
         fun defaultFor(photoCount: Int): CollageTemplate = when {
-            photoCount >= 4 -> FOUR_GRID
+            photoCount >= 6 -> FOUR_GRID
+            photoCount == 5 -> FIVE_MIXED
+            photoCount == 4 -> FOUR_GRID
             photoCount == 3 -> THREE_LEFT
             else -> TWO_COLUMNS
         }

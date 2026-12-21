@@ -143,6 +143,34 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun fivePhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(5)
+        assertEquals(
+            listOf(
+                CollageTemplate.FIVE_MIXED,
+                CollageTemplate.FIVE_TOP_TWO,
+                CollageTemplate.FIVE_LEFT_TWO,
+                CollageTemplate.FIVE_RIGHT_FOUR,
+                CollageTemplate.FIVE_BOTTOM_THREE,
+                CollageTemplate.FIVE_RIGHT_SPLIT,
+                CollageTemplate.FIVE_LEFT_COLUMN,
+                CollageTemplate.FIVE_MIDDLE_BAR,
+                CollageTemplate.FIVE_LEFT_SPLIT,
+                CollageTemplate.FIVE_BOTTOM_FULL,
+                CollageTemplate.FIVE_CENTER_BAR,
+                CollageTemplate.FIVE_TOP_FULL,
+                CollageTemplate.FIVE_STAGGERED,
+                CollageTemplate.FIVE_DIAGONAL_ROWS,
+                CollageTemplate.FIVE_DIAGONAL_SPLIT,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 5 && it.slotCount == 5 })
+        assertEquals(CollageTemplate.FIVE_MIXED, CollageTemplate.defaultFor(5))
+        assertEquals(CollageTemplate.FIVE_MIXED, CollageTemplate.resolve(5, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,
