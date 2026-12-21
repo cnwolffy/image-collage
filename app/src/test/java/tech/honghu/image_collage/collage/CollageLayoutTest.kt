@@ -219,6 +219,33 @@ class CollageLayoutTest {
     }
 
     @Test
+    fun eightPhotosFollowDocsTemplateOrder() {
+        val templates = CollageTemplate.availableFor(8)
+        assertEquals(
+            listOf(
+                CollageTemplate.EIGHT_SIDE_STACKS,
+                CollageTemplate.EIGHT_MIXED,
+                CollageTemplate.EIGHT_TOP_SMALL,
+                CollageTemplate.EIGHT_BANDS,
+                CollageTemplate.EIGHT_ROWS,
+                CollageTemplate.EIGHT_MIDDLE_SPAN,
+                CollageTemplate.EIGHT_CENTER_PAIR,
+                CollageTemplate.EIGHT_BARS,
+                CollageTemplate.EIGHT_TOP_TWO,
+                CollageTemplate.EIGHT_COLUMNS_SPLIT,
+                CollageTemplate.EIGHT_ALTERNATE,
+                CollageTemplate.EIGHT_RIGHT_STACK,
+                CollageTemplate.EIGHT_DIAGONAL,
+            ),
+            templates,
+        )
+        assertTrue(templates.all { it.painterId != 0 && it.cells.size == 8 && it.slotCount == 8 })
+        assertEquals(CollageTemplate.EIGHT_SIDE_STACKS, CollageTemplate.defaultFor(8))
+        assertEquals(CollageTemplate.EIGHT_SIDE_STACKS, CollageTemplate.resolve(8, CollageTemplate.SEVEN_LEFT_TALL))
+        assertEquals(CollageTemplate.EIGHT_SIDE_STACKS, CollageTemplate.resolve(8, CollageTemplate.FOUR_GRID))
+    }
+
+    @Test
     fun diagonalTemplatesKeepTwoSeparateCells() {
         val cells = layoutCollage(
             canvasWidth = 1000f,
