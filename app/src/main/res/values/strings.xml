@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">图片拼图</string>
+    <string name="editor_title">拼图</string>
+    <string name="pick_photos">选择照片</string>
+    <string name="change_photos">更换照片</string>
+    <string name="save_collage">保存</string>
+    <string name="empty_title">把照片拼在一起</string>
+    <string name="empty_body">从相册选择 2 到 9 张照片，再调整模板、边界、比例和底图。</string>
+    <string name="need_more_photos">请至少选择 2 张照片</string>
+    <string name="tool_template">模板</string>
+    <string name="tool_border">边界</string>
+    <string name="tool_ratio">比例</string>
+    <string name="tool_background">底图</string>
+    <string name="saving">正在保存…</string>
+    <string name="saved">已保存到相册</string>
+    <string name="save_failed">保存失败</string>
+    <string name="load_failed">有照片无法读取，请重新选择</string>
+    <string name="permission_denied">需要存储权限才能保存到相册</string>
+    <string name="swap_hint">再点另一张图即可交换位置</string>
+    <string name="back">返回</string>
+    <string name="photo_swap">交换</string>
+    <string name="photo_fit">适应长边</string>
+    <string name="photo_crop">裁切</string>
+    <string name="photo_filter">滤镜</string>
+    <string name="photo_adjust">调整</string>
+    <string name="photo_mosaic">马赛克</string>
+    <string name="photo_delete">删除</string>
+    <string name="photo_rotate">+90°</string>
+    <string name="coming_soon">这个功能还没做</string>
+</resources>

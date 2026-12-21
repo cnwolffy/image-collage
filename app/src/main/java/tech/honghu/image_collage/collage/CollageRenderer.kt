@@ -1,0 +1,88 @@
+package tech.honghu.image_collage.collage
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+object CollageRenderer {
+    const val OUTPUT_LONG_SIDE = 2048
+
+    fun outputSize(ratio: CollageRatio): Pair<Int, Int> {
+        return if (ratio.width >= ratio.height) {
+            val width = OUTPUT_LONG_SIDE
+            val height = (OUTPUT_LONG_SIDE * ratio.height / ratio.width).roundToInt().coerceAtLeast(1)
+            width to height
+        } else {
+            val height = OUTPUT_LONG_SIDE
+            val width = (OUTPUT_LONG_SIDE * ratio.width / ratio.height).roundToInt().coerceAtLeast(1)
+            width to height
+        }
+    }
+
+    fun render(
+        photos: List<CollagePhoto>,
+        template: CollageTemplate,
+        ratio: CollageRatio,
+        outerFraction: Float,
+        innerFraction: Float,
+        cornerFraction: Float,
+        backgroundColor: Int,
+    ): Bitmap {
+        val (width, height) = outputSize(ratio)
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        canvas.drawColor(backgroundColor)
+
+        val cells = layoutCollage(
+            canvasWidth = width.toFloat(),
+            canvasHeight = height.toFloat(),
+            cells = template.cells,
+            outerFraction = outerFraction,
+            innerFraction = innerFraction,
+        )
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val shortSide = min(width, height).toFloat()
+
+        cells.forEachIndexed { index, cell ->
+            val photo = photos.getOrNull(index) ?: return@forEachIndexed
+            val dest = RectF(cell.left, cell.top, cell.right, cell.bottom)
+            val radius = (cornerFraction.coerceIn(0f, 0.2f) * shortSide)
+                .coerceAtMost(min(dest.width(), dest.height()) / 2f)
+            canvas.save()
+            if (radius > 0.5f) {
+                val path = Path().apply { addRoundRect(dest, radius, radius, Path.Direction.CW) }
+                canvas.clipPath(path)
+            } else {
+                canvas.clipRect(dest)
+            }
+            drawPhoto(canvas, photo, dest, paint)
+            canvas.restore()
+        }
+        return output
+    }
+
+    fun drawPhoto(canvas: Canvas, photo: CollagePhoto, dest: RectF, paint: Paint) {
+        val bitmap = photo.bitmap
+        val baseScale = if (photo.fitInside) {
+            min(dest.width() / bitmap.width, dest.height() / bitmap.height)
+        } else {
+            max(dest.width() / bitmap.width, dest.height() / bitmap.height)
+        }
+        val scale = baseScale * photo.userScale.coerceIn(1f, 4f)
+        val drawWidth = bitmap.width * scale
+        val drawHeight = bitmap.height * scale
+        val left = dest.centerX() - drawWidth / 2f + photo.offsetX
+        val top = dest.centerY() - drawHeight / 2f + photo.offsetY
+        val matrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(left, top)
+        }
+        canvas.drawBitmap(bitmap, matrix, paint)
+    }
+}
