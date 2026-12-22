@@ -9,8 +9,6 @@
 
 仓库地址：[https://github.com/cnwolffy/image-collage](https://github.com/cnwolffy/image-collage)
 
-![img01.png](docs/img01.png)
-
 ## 功能
 
 - **选图**：支持 2 到 9 张照片。系统提供 Photo Picker 时走系统选图；否则使用应用内相册，也可从文件中选择图片。
