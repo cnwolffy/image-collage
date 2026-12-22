@@ -3,6 +3,7 @@ package tech.honghu.image_collage.collage
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,8 +38,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -55,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -154,13 +159,38 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
 
     val albumPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted || PhotoAlbumPermission.granted(context)) {
-            albumOpen = true
-        } else {
-            addingPhotos = false
+    ) {
+        albumOpen = true
+        if (!PhotoAlbumPermission.granted(context)) {
             viewModel.showMessage(albumPermissionDeniedMessage)
         }
+    }
+
+    val latestAddingPhotos = rememberUpdatedState(addingPhotos)
+    val latestAlbumMaxSelect = rememberUpdatedState(albumMaxSelect)
+
+    fun onFilePhotosPicked(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val limited = uris.take(latestAlbumMaxSelect.value)
+        albumOpen = false
+        if (latestAddingPhotos.value) {
+            viewModel.onPhotosAdded(limited, photosFullMessage, loadFailedMessage)
+        } else {
+            viewModel.onPhotosPicked(limited, needMoreMessage, loadFailedMessage)
+        }
+        addingPhotos = false
+    }
+
+    val filePhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        onFilePhotosPicked(uris)
+    }
+
+    val singleFilePhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        onFilePhotosPicked(listOfNotNull(uri))
     }
 
     fun openAlbumFallback(adding: Boolean, maxSelect: Int, minSelect: Int) {
@@ -248,6 +278,13 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                         viewModel.onPhotosPicked(uris, needMoreMessage, loadFailedMessage)
                     }
                     addingPhotos = false
+                },
+                onPickFromFiles = {
+                    if (albumMaxSelect == 1) {
+                        singleFilePhotoPicker.launch(arrayOf("image/*"))
+                    } else {
+                        filePhotoPicker.launch(arrayOf("image/*"))
+                    }
                 },
                 modifier = Modifier
                     .fillMaxSize()
@@ -850,6 +887,7 @@ private fun EditorContent(
                     waitingForSwap = state.waitingForSwap,
                     mirrored = state.photos.getOrNull(state.selectedCell)?.flipHorizontal == true,
                     flipped = state.photos.getOrNull(state.selectedCell)?.flipVertical == true,
+                    fitInside = state.photos.getOrNull(state.selectedCell)?.fitInside == true,
                     onSwap = onSwap,
                     onFit = onFit,
                     onRotate = onRotate,
@@ -921,7 +959,7 @@ private fun ToolPanel(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(132.dp)
+            .height(if (state.tool == EditorTool.BORDER) 168.dp else 132.dp)
             .background(Color(0xFF0A0A0A)),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -1042,6 +1080,7 @@ private fun BorderPanel(
 
 private enum class BorderKind { OUTER, INNER, CORNER }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BorderSlider(
     value: Float,
@@ -1086,7 +1125,48 @@ private fun BorderSlider(
                 thumbColor = EditorBlue,
                 activeTrackColor = EditorBlue,
                 inactiveTrackColor = Color(0xFF3A3A3A),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
             ),
+            thumb = {
+                Image(
+                    painter = painterResource(R.mipmap.slider),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                )
+            },
+            track = { sliderState ->
+                BorderSliderTrack(sliderState)
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BorderSliderTrack(sliderState: SliderState) {
+    val range = sliderState.valueRange
+    val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
+    val fraction = ((sliderState.value - range.start) / span).coerceIn(0f, 1f)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.dp),
+    ) {
+        val y = size.height / 2f
+        drawLine(
+            color = Color(0xFF3A3A3A),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = size.height,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = EditorBlue,
+            start = Offset(0f, y),
+            end = Offset(size.width * fraction, y),
+            strokeWidth = size.height,
+            cap = StrokeCap.Round,
         )
     }
 }
@@ -1265,6 +1345,7 @@ private fun PhotoToolbar(
     waitingForSwap: Boolean,
     mirrored: Boolean,
     flipped: Boolean,
+    fitInside: Boolean,
     onSwap: () -> Unit,
     onFit: () -> Unit,
     onRotate: () -> Unit,
@@ -1293,7 +1374,12 @@ private fun PhotoToolbar(
             onClick = onSwap,
             iconRes = R.mipmap.photo_swap,
         )
-        PhotoToolButton(stringResource(R.string.photo_fit), false, onFit, R.mipmap.photo_fit)
+        PhotoToolButton(
+            label = stringResource(if (fitInside) R.string.photo_keep_ratio else R.string.photo_fit),
+            active = fitInside,
+            onClick = onFit,
+            iconRes = if (fitInside) R.mipmap.photo_keep_ratio else R.mipmap.photo_fit,
+        )
         PhotoToolButton(
             stringResource(R.string.photo_crop),
             false,

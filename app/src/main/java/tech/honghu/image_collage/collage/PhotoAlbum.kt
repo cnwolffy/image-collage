@@ -130,6 +130,7 @@ fun PhotoAlbumScreen(
     minSelect: Int,
     onCancel: () -> Unit,
     onConfirm: (List<Uri>) -> Unit,
+    onPickFromFiles: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -175,21 +176,33 @@ fun PhotoAlbumScreen(
                 )
             }
         }
+        TextButton(
+            onClick = onPickFromFiles,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.album_pick_files),
+                color = AlbumBlue,
+                fontSize = 16.sp,
+            )
+        }
         when {
             loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AlbumBlue)
                 }
             }
             photos.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(text = stringResource(R.string.album_empty), color = AlbumMuted, fontSize = 16.sp)
                 }
             }
             else -> {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     contentPadding = PaddingValues(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
