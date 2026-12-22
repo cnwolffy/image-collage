@@ -215,9 +215,7 @@ fun MosaicEditorScreen(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, enabled = !applying) {
-                Text("←", color = Color.White, fontSize = 22.sp)
-            }
+            EditorBackButton(onClick = onCancel, enabled = !applying)
             Text(
                 text = stringResource(R.string.mosaic_title),
                 color = Color.White,

@@ -6,6 +6,7 @@ import android.graphics.Matrix
 data class CollagePhoto(
     val bitmap: Bitmap,
     val filter: PhotoFilter = PhotoFilter.NONE,
+    val adjust: PhotoAdjust = PhotoAdjust.NONE,
     val filteredBitmap: Bitmap? = null,
     val mosaicStrokes: List<MosaicStroke> = emptyList(),
     val mosaicBlockSize: Int = 0,
@@ -17,8 +18,8 @@ data class CollagePhoto(
 ) {
     val mosaicSource: Bitmap
         get() {
-            val filtered = filteredBitmap
-            return if (filtered != null && !filtered.isRecycled) filtered else bitmap
+            val processed = filteredBitmap
+            return if (processed != null && !processed.isRecycled) processed else bitmap
         }
 
     val displayBitmap: Bitmap
@@ -29,18 +30,11 @@ data class CollagePhoto(
         }
 
     fun withAppliedFilter(next: PhotoFilter): CollagePhoto {
-        recycleFiltered()
-        recycleMosaic()
-        val filtered = if (next == PhotoFilter.NONE) {
-            null
-        } else {
-            PhotoFilterEngine.apply(bitmap, next)
-        }
-        return copy(
-            filter = next,
-            filteredBitmap = filtered,
-            mosaicBitmap = null,
-        ).withBakedMosaic()
+        return copy(filter = next).rebuildLooks()
+    }
+
+    fun withAppliedAdjust(next: PhotoAdjust): CollagePhoto {
+        return copy(adjust = next).rebuildLooks()
     }
 
     fun rotatedClockwise(): CollagePhoto {
@@ -51,7 +45,7 @@ data class CollagePhoto(
         }
         recycleFiltered()
         recycleMosaic()
-        val next = copy(
+        return copy(
             bitmap = rotated,
             filteredBitmap = null,
             mosaicBitmap = null,
@@ -59,8 +53,7 @@ data class CollagePhoto(
             userScale = 1f,
             offsetX = 0f,
             offsetY = 0f,
-        )
-        return if (filter == PhotoFilter.NONE) next.withBakedMosaic() else next.withAppliedFilter(filter)
+        ).rebuildLooks()
     }
 
     fun withCrop(rect: CropRect): CollagePhoto {
@@ -68,7 +61,7 @@ data class CollagePhoto(
         val croppedStrokes = mosaicStrokes.map { it.cropped(rect) }
         recycleFiltered()
         recycleMosaic()
-        val next = copy(
+        return copy(
             bitmap = cropped,
             filteredBitmap = null,
             mosaicBitmap = null,
@@ -77,8 +70,7 @@ data class CollagePhoto(
             userScale = 1f,
             offsetX = 0f,
             offsetY = 0f,
-        )
-        return if (filter == PhotoFilter.NONE) next.withBakedMosaic() else next.withAppliedFilter(filter)
+        ).rebuildLooks()
     }
 
     fun withMosaic(strokes: List<MosaicStroke>, blockSize: Int): CollagePhoto {
@@ -103,6 +95,15 @@ data class CollagePhoto(
         recycleMosaic()
     }
 
+    private fun rebuildLooks(): CollagePhoto {
+        recycleFiltered()
+        recycleMosaic()
+        return copy(
+            filteredBitmap = processBitmap(bitmap, filter, adjust),
+            mosaicBitmap = null,
+        ).withBakedMosaic()
+    }
+
     private fun withBakedMosaic(): CollagePhoto {
         if (mosaicStrokes.isEmpty() || mosaicBlockSize <= 0) {
             return copy(mosaicBitmap = null)
@@ -113,14 +114,33 @@ data class CollagePhoto(
     }
 
     private fun recycleFiltered() {
-        val filtered = filteredBitmap ?: return
-        if (filtered !== bitmap && !filtered.isRecycled) filtered.recycle()
+        val processed = filteredBitmap ?: return
+        if (processed !== bitmap && !processed.isRecycled) processed.recycle()
     }
 
     private fun recycleMosaic() {
         val mosaic = mosaicBitmap ?: return
         if (mosaic !== bitmap && mosaic !== filteredBitmap && !mosaic.isRecycled) {
             mosaic.recycle()
+        }
+    }
+
+    companion object {
+        fun processBitmap(source: Bitmap, filter: PhotoFilter, adjust: PhotoAdjust): Bitmap? {
+            if (filter == PhotoFilter.NONE && adjust.isIdentity) return null
+            val filtered = if (filter == PhotoFilter.NONE) {
+                source
+            } else {
+                PhotoFilterEngine.apply(source, filter)
+            }
+            if (adjust.isIdentity) {
+                return if (filtered === source) source.copy(Bitmap.Config.ARGB_8888, false) else filtered
+            }
+            val adjusted = PhotoAdjustEngine.apply(filtered, adjust)
+            if (filtered !== source && filtered !== adjusted && !filtered.isRecycled) {
+                filtered.recycle()
+            }
+            return adjusted
         }
     }
 }

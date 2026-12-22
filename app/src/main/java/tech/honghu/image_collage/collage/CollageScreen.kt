@@ -188,6 +188,18 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .fillMaxSize()
                     .padding(innerPadding),
             )
+        } else if (state.adjustEditing && selectedPhoto != null) {
+            AdjustEditorScreen(
+                photo = selectedPhoto,
+                adjust = state.pendingAdjust,
+                applying = state.applyingAdjust,
+                onAdjust = viewModel::previewAdjust,
+                onCancel = viewModel::cancelAdjustEditor,
+                onConfirm = viewModel::confirmAdjustEditor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
         } else {
             EditorContent(
                 state = state,
@@ -211,6 +223,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onDelete = { viewModel.deleteSelected(needMoreMessage) },
                 onCrop = viewModel::openCropEditor,
                 onFilter = viewModel::openFilterEditor,
+                onAdjust = viewModel::openAdjustEditor,
                 onMosaic = viewModel::openMosaicEditor,
                 onComingSoon = { viewModel.showMessage(comingSoon) },
                 modifier = Modifier
@@ -278,6 +291,7 @@ private fun EditorContent(
     onDelete: () -> Unit,
     onCrop: () -> Unit,
     onFilter: () -> Unit,
+    onAdjust: () -> Unit,
     onMosaic: () -> Unit,
     onComingSoon: () -> Unit,
     modifier: Modifier = Modifier,
@@ -290,9 +304,7 @@ private fun EditorContent(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) {
-                Text("←", color = Color.White, fontSize = 22.sp)
-            }
+            EditorBackButton(onClick = onBack)
             Text(
                 text = stringResource(R.string.editor_title),
                 color = Color.White,
@@ -360,19 +372,22 @@ private fun EditorContent(
                 onDelete = onDelete,
                 onCrop = onCrop,
                 onFilter = onFilter,
+                onAdjust = onAdjust,
                 onMosaic = onMosaic,
                 onComingSoon = onComingSoon,
             )
         } else {
-            ToolPanel(
-                state = state,
-                onSelectTemplate = onSelectTemplate,
-                onSelectRatio = onSelectRatio,
-                onOuterChange = onOuterChange,
-                onInnerChange = onInnerChange,
-                onCornerChange = onCornerChange,
-                onBackgroundChange = onBackgroundChange,
-            )
+            if (state.tool != null) {
+                ToolPanel(
+                    state = state,
+                    onSelectTemplate = onSelectTemplate,
+                    onSelectRatio = onSelectRatio,
+                    onOuterChange = onOuterChange,
+                    onInnerChange = onInnerChange,
+                    onCornerChange = onCornerChange,
+                    onBackgroundChange = onBackgroundChange,
+                )
+            }
             BottomTools(selected = state.tool, onSelect = onSelectTool)
         }
     }
@@ -416,6 +431,7 @@ private fun ToolPanel(
                 selected = state.background,
                 onSelect = onBackgroundChange,
             )
+            null -> Unit
         }
     }
 }
@@ -615,7 +631,7 @@ private fun BackgroundStrip(
 
 @Composable
 private fun BottomTools(
-    selected: EditorTool,
+    selected: EditorTool?,
     onSelect: (EditorTool) -> Unit,
 ) {
     Row(
@@ -649,7 +665,7 @@ private fun BottomTools(
             label = stringResource(R.string.tool_background),
             active = selected == EditorTool.BACKGROUND,
             onClick = { onSelect(EditorTool.BACKGROUND) },
-            iconRes = if (selected == EditorTool.RATIO) R.mipmap.tool_background_selected else R.mipmap.tool_background,
+            iconRes = if (selected == EditorTool.BACKGROUND) R.mipmap.tool_background_selected else R.mipmap.tool_background,
         )
     }
 }
@@ -663,6 +679,7 @@ private fun PhotoToolbar(
     onDelete: () -> Unit,
     onCrop: () -> Unit,
     onFilter: () -> Unit,
+    onAdjust: () -> Unit,
     onMosaic: () -> Unit,
     onComingSoon: () -> Unit,
 ) {
@@ -698,7 +715,7 @@ private fun PhotoToolbar(
         PhotoToolButton(
             stringResource(R.string.photo_adjust),
             false,
-            onComingSoon,
+            onAdjust,
             R.mipmap.photo_adjust
         )
         PhotoToolButton(

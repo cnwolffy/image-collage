@@ -33,7 +33,7 @@ data class CollageUiState(
     val innerFraction: Float = 0.02f,
     val cornerFraction: Float = 0f,
     val background: Color = Color.White,
-    val tool: EditorTool = EditorTool.TEMPLATE,
+    val tool: EditorTool? = EditorTool.TEMPLATE,
     val selectedCell: Int? = null,
     val waitingForSwap: Boolean = false,
     val loading: Boolean = false,
@@ -45,6 +45,9 @@ data class CollageUiState(
     val applyingCrop: Boolean = false,
     val mosaicEditing: Boolean = false,
     val applyingMosaic: Boolean = false,
+    val adjustEditing: Boolean = false,
+    val pendingAdjust: PhotoAdjust = PhotoAdjust.NONE,
+    val applyingAdjust: Boolean = false,
     val message: String? = null,
 ) {
     val canSave: Boolean
@@ -53,7 +56,8 @@ data class CollageUiState(
             !saving &&
             !filterEditing &&
             !cropEditing &&
-            !mosaicEditing
+            !mosaicEditing &&
+            !adjustEditing
 }
 
 class CollageViewModel(application: Application) : AndroidViewModel(application) {
@@ -106,6 +110,9 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     applyingCrop = false,
                     mosaicEditing = false,
                     applyingMosaic = false,
+                    adjustEditing = false,
+                    pendingAdjust = PhotoAdjust.NONE,
+                    applyingAdjust = false,
                     message = if (loaded.size < uris.size) loadFailedMessage else null,
                 )
             }
@@ -133,7 +140,13 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTool(tool: EditorTool) {
-        _uiState.update { it.copy(tool = tool, selectedCell = null, waitingForSwap = false) }
+        _uiState.update {
+            it.copy(
+                tool = if (it.tool == tool) null else tool,
+                selectedCell = null,
+                waitingForSwap = false,
+            )
+        }
     }
 
     fun setOuter(fraction: Float) {
@@ -222,7 +235,9 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         val index = state.selectedCell ?: return
         val current = state.photos.getOrNull(index) ?: return
         val filter = state.pendingFilter
-        if (filter == current.filter && (filter == PhotoFilter.NONE || current.filteredBitmap != null)) {
+        if (filter == current.filter &&
+            (filter == PhotoFilter.NONE && current.adjust.isIdentity || current.filteredBitmap != null)
+        ) {
             _uiState.update {
                 it.copy(filterEditing = false, pendingFilter = PhotoFilter.NONE, applyingFilter = false)
             }
@@ -348,6 +363,74 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun openAdjustEditor() {
+        val state = _uiState.value
+        val index = state.selectedCell ?: return
+        val photo = state.photos.getOrNull(index) ?: return
+        _uiState.update {
+            it.copy(
+                adjustEditing = true,
+                pendingAdjust = photo.adjust,
+                applyingAdjust = false,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun previewAdjust(adjust: PhotoAdjust) {
+        if (!_uiState.value.adjustEditing || _uiState.value.applyingAdjust) return
+        _uiState.update { it.copy(pendingAdjust = adjust) }
+    }
+
+    fun cancelAdjustEditor() {
+        if (_uiState.value.applyingAdjust) return
+        _uiState.update {
+            it.copy(adjustEditing = false, pendingAdjust = PhotoAdjust.NONE, applyingAdjust = false)
+        }
+    }
+
+    fun confirmAdjustEditor() {
+        val state = _uiState.value
+        if (!state.adjustEditing || state.applyingAdjust) return
+        val index = state.selectedCell ?: return
+        val current = state.photos.getOrNull(index) ?: return
+        val adjust = state.pendingAdjust
+        if (adjust == current.adjust) {
+            _uiState.update {
+                it.copy(adjustEditing = false, pendingAdjust = PhotoAdjust.NONE, applyingAdjust = false)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingAdjust = true) }
+            val updated = withContext(Dispatchers.IO) { current.withAppliedAdjust(adjust) }
+            val latest = _uiState.value
+            val photos = latest.photos.toMutableList()
+            if (index in photos.indices && photos[index].bitmap === current.bitmap) {
+                photos[index] = updated
+                _uiState.update {
+                    it.copy(
+                        photos = photos,
+                        adjustEditing = false,
+                        pendingAdjust = PhotoAdjust.NONE,
+                        applyingAdjust = false,
+                    )
+                }
+            } else {
+                updated.filteredBitmap?.let { processed ->
+                    if (processed !== updated.bitmap && !processed.isRecycled) processed.recycle()
+                }
+                updated.mosaicBitmap?.let { mosaic ->
+                    if (mosaic !== updated.bitmap && mosaic !== updated.filteredBitmap && !mosaic.isRecycled) {
+                        mosaic.recycle()
+                    }
+                }
+                _uiState.update { it.copy(applyingAdjust = false, adjustEditing = false) }
+            }
+        }
+    }
+
     fun rotateSelected() {
         val state = _uiState.value
         val index = state.selectedCell ?: return
@@ -386,6 +469,8 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                 applyingCrop = false,
                 mosaicEditing = false,
                 applyingMosaic = false,
+                adjustEditing = false,
+                applyingAdjust = false,
             )
         }
     }

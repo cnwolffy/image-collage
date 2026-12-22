@@ -66,21 +66,9 @@ fun FilterEditorScreen(
 
     BackHandler(onBack = onCancel)
 
-    LaunchedEffect(photo.bitmap, selected, photo.mosaicStrokes, photo.mosaicBlockSize) {
+    LaunchedEffect(photo.bitmap, selected, photo.adjust, photo.mosaicStrokes, photo.mosaicBlockSize) {
         val generated = withContext(Dispatchers.Default) {
-            val filtered = PhotoFilterEngine.apply(photo.bitmap, selected, maxSide = 1080)
-            if (photo.mosaicStrokes.isEmpty() || photo.mosaicBlockSize <= 0) {
-                filtered
-            } else {
-                val scale = filtered.width.toFloat() / photo.bitmap.width.toFloat().coerceAtLeast(1f)
-                val baked = MosaicEngine.bake(
-                    source = filtered,
-                    strokes = MosaicEngine.scaledStrokes(photo.mosaicStrokes, scale),
-                    blockSize = MosaicEngine.previewBlockSize(photo.mosaicBlockSize, scale),
-                )
-                if (baked !== filtered && !filtered.isRecycled) filtered.recycle()
-                baked
-            }
+            renderAdjustPreview(photo, photo.adjust, maxSide = 1080, filter = selected)
         }
         if (!isActive) {
             if (!generated.isRecycled) generated.recycle()
@@ -135,9 +123,7 @@ fun FilterEditorScreen(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel, enabled = !applying) {
-                Text("←", color = Color.White, fontSize = 22.sp)
-            }
+            EditorBackButton(onClick = onCancel, enabled = !applying)
             Text(
                 text = stringResource(R.string.beautify_title),
                 color = Color.White,

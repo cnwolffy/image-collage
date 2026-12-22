@@ -36,4 +36,6 @@
     <string name="mosaic_undo">撤销</string>
     <string name="mosaic_redo">重做</string>
     <string name="mosaic_clear">清空</string>
+    <string name="adjust_title">调整</string>
+    <string name="adjust_reset">恢复</string>
 </resources>
