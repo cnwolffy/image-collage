@@ -52,6 +52,15 @@ data class CollageUiState(
     val adjustEditing: Boolean = false,
     val pendingAdjust: PhotoAdjust = PhotoAdjust.NONE,
     val applyingAdjust: Boolean = false,
+    val texts: List<CollageText> = emptyList(),
+    val selectedTextId: Long? = null,
+    val textInputOpen: Boolean = false,
+    val textInputValue: String = "",
+    val textToolbarOpen: Boolean = false,
+    val textPanel: TextPanel? = null,
+    val pendingDeleteText: Boolean = false,
+    val previewWidth: Float = 0f,
+    val previewHeight: Float = 0f,
     val message: String? = null,
 ) {
     val remainingSlots: Int
@@ -67,13 +76,17 @@ data class CollageUiState(
             !filterEditing &&
             !cropEditing &&
             !mosaicEditing &&
-            !adjustEditing
+            !adjustEditing &&
+            !textInputOpen
 }
 
 class CollageViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(CollageUiState())
     val uiState: StateFlow<CollageUiState> = _uiState.asStateFlow()
     private var resizeStartCells: List<NormCell>? = null
+    private var nextTextId = 1L
+    private var textInputBackup: CollageText? = null
+    private var textInputIsNew = false
 
     fun showMessage(message: String) {
         _uiState.update { it.copy(message = message) }
@@ -114,6 +127,11 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     waitingForSwap = false,
                     loading = false,
                     moreMenuOpen = false,
+                    texts = emptyList(),
+                    selectedTextId = null,
+                    textInputOpen = false,
+                    textToolbarOpen = false,
+                    textPanel = null,
                     editingAllPhotos = false,
                     globalFilter = PhotoFilter.NONE,
                     globalAdjust = PhotoAdjust.NONE,
@@ -206,6 +224,9 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 tool = if (it.tool == tool) null else tool,
                 selectedCell = null,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
                 waitingForSwap = false,
                 moreMenuOpen = false,
             )
@@ -217,6 +238,9 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 moreMenuOpen = !it.moreMenuOpen,
                 selectedCell = null,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
                 waitingForSwap = false,
             )
         }
@@ -246,6 +270,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     fun onCellTapped(index: Int) {
         val state = _uiState.value
         if (index !in 0 until state.template.slotCount) return
+        if (dismissOpenToolPanel()) return
         if (state.waitingForSwap) {
             val selected = state.selectedCell ?: return
             if (index == selected) {
@@ -267,6 +292,9 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update {
             it.copy(
                 selectedCell = if (state.selectedCell == index) null else index,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
                 waitingForSwap = false,
             )
         }
@@ -769,7 +797,34 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearSelection() {
-        _uiState.update { it.copy(selectedCell = null, waitingForSwap = false) }
+        _uiState.update {
+            it.copy(
+                selectedCell = null,
+                waitingForSwap = false,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
+                tool = null,
+                moreMenuOpen = false,
+            )
+        }
+    }
+
+    private fun dismissOpenToolPanel(): Boolean {
+        val state = _uiState.value
+        if (state.tool == null && !state.moreMenuOpen) return false
+        _uiState.update {
+            it.copy(
+                tool = null,
+                moreMenuOpen = false,
+                selectedCell = null,
+                waitingForSwap = false,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
+            )
+        }
+        return true
     }
 
     fun clearCollage() {
@@ -799,6 +854,10 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                         cornerFraction = state.cornerFraction,
                         backgroundColor = state.background.toArgb(),
                         cells = state.cells,
+                        texts = state.texts,
+                        density = getApplication<Application>().resources.displayMetrics.density,
+                        scaledDensity = scaledDisplayDensity(),
+                        previewWidth = state.previewWidth,
                     )
                     try {
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -820,6 +879,222 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         _uiState.value.photos.forEach { it.recycle() }
         super.onCleared()
+    }
+
+    fun setPreviewSize(width: Float, height: Float) {
+        if (width <= 0f || height <= 0f) return
+        val state = _uiState.value
+        if (state.previewWidth == width && state.previewHeight == height) return
+        _uiState.update { it.copy(previewWidth = width, previewHeight = height) }
+    }
+
+    fun addText() {
+        val style = TextStyleStore.load(getApplication())
+        val text = CollageText(
+            id = nextTextId++,
+            color = style.color,
+            font = style.font,
+            backgroundColor = style.backgroundColor,
+            strokeColor = style.strokeColor,
+            strokeWidth = style.strokeWidth,
+            shadowEnabled = style.shadowEnabled,
+            shadowColor = style.shadowColor,
+            shadowOffset = style.shadowOffset,
+            shadowBlur = style.shadowBlur,
+        )
+        textInputBackup = text
+        textInputIsNew = true
+        _uiState.update {
+            it.copy(
+                texts = it.texts + text,
+                selectedTextId = text.id,
+                selectedCell = null,
+                moreMenuOpen = false,
+                textInputOpen = true,
+                textInputValue = "",
+                textToolbarOpen = false,
+                textPanel = null,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun openTextInput() {
+        val current = selectedText() ?: return
+        textInputBackup = current
+        textInputIsNew = false
+        _uiState.update {
+            it.copy(
+                textInputOpen = true,
+                textInputValue = current.content,
+                textToolbarOpen = false,
+                textPanel = null,
+            )
+        }
+    }
+
+    fun updateTextInput(value: String) {
+        _uiState.update { it.copy(textInputValue = value) }
+    }
+
+    fun confirmTextInput() {
+        val state = _uiState.value
+        if (!state.textInputOpen) return
+        val id = state.selectedTextId ?: return
+        val content = state.textInputValue.trim()
+        if (content.isEmpty()) {
+            val texts = if (textInputIsNew) state.texts.filterNot { it.id == id } else state.texts
+            _uiState.update {
+                it.copy(
+                    texts = texts,
+                    selectedTextId = if (textInputIsNew) null else id,
+                    textInputOpen = false,
+                    textInputValue = "",
+                    textToolbarOpen = !textInputIsNew,
+                )
+            }
+            textInputBackup = null
+            return
+        }
+        val texts = state.texts.map { text ->
+            if (text.id == id) text.copy(content = content) else text
+        }
+        _uiState.update {
+            it.copy(
+                texts = texts,
+                textInputOpen = false,
+                textInputValue = "",
+                textToolbarOpen = true,
+                selectedTextId = id,
+            )
+        }
+        texts.firstOrNull { it.id == id }?.let { TextStyleStore.save(getApplication(), it) }
+        textInputBackup = null
+    }
+
+    fun cancelTextInput() {
+        val state = _uiState.value
+        if (!state.textInputOpen) return
+        val backup = textInputBackup
+        val texts = if (textInputIsNew) {
+            state.texts.filterNot { it.id == state.selectedTextId }
+        } else if (backup != null) {
+            state.texts.map { if (it.id == backup.id) backup else it }
+        } else {
+            state.texts
+        }
+        _uiState.update {
+            it.copy(
+                texts = texts,
+                selectedTextId = if (textInputIsNew) null else state.selectedTextId,
+                textInputOpen = false,
+                textInputValue = "",
+                textToolbarOpen = !textInputIsNew && state.selectedTextId != null,
+            )
+        }
+        textInputBackup = null
+    }
+
+    fun selectText(id: Long) {
+        if (dismissOpenToolPanel()) return
+        val already = _uiState.value.selectedTextId == id
+        _uiState.update {
+            it.copy(
+                selectedTextId = id,
+                selectedCell = null,
+                waitingForSwap = false,
+                textToolbarOpen = true,
+                textPanel = if (already) it.textPanel else null,
+            )
+        }
+    }
+
+    fun closeTextToolbar() {
+        _uiState.update {
+            it.copy(
+                textToolbarOpen = false,
+                textPanel = null,
+                selectedTextId = null,
+            )
+        }
+    }
+
+    fun setTextPanel(panel: TextPanel?) {
+        _uiState.update { it.copy(textPanel = if (it.textPanel == panel) null else panel) }
+    }
+
+    fun updateSelectedText(transform: (CollageText) -> CollageText) {
+        val state = _uiState.value
+        val id = state.selectedTextId ?: return
+        val texts = state.texts.map { text ->
+            if (text.id != id) text else {
+                val next = transform(text)
+                val clamped = if (state.previewWidth > 1f && state.previewHeight > 1f) {
+                    CollageTextRenderer.clampTransform(
+                        text = next,
+                        canvasWidth = state.previewWidth,
+                        canvasHeight = state.previewHeight,
+                        density = getApplication<Application>().resources.displayMetrics.density,
+                        scaledDensity = scaledDisplayDensity(),
+                    )
+                } else {
+                    next
+                }
+                TextStyleStore.save(getApplication(), clamped)
+                clamped
+            }
+        }
+        _uiState.update { it.copy(texts = texts) }
+    }
+
+    fun transformSelectedText(panX: Float, panY: Float, zoom: Float, rotationDelta: Float) {
+        val state = _uiState.value
+        if (state.previewWidth <= 1f || state.previewHeight <= 1f) return
+        updateSelectedText { text ->
+            text.copy(
+                centerX = text.centerX + panX / state.previewWidth,
+                centerY = text.centerY + panY / state.previewHeight,
+                scale = text.scale * zoom,
+                rotation = text.rotation + rotationDelta,
+            )
+        }
+    }
+
+    fun requestDeleteText() {
+        if (_uiState.value.selectedTextId == null) return
+        _uiState.update { it.copy(pendingDeleteText = true) }
+    }
+
+    fun cancelDeleteText() {
+        _uiState.update { it.copy(pendingDeleteText = false) }
+    }
+
+    fun confirmDeleteText() {
+        val id = _uiState.value.selectedTextId
+        _uiState.update {
+            it.copy(
+                texts = it.texts.filterNot { text -> text.id == id },
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
+                pendingDeleteText = false,
+            )
+        }
+    }
+
+    private fun displayDensity(): Float {
+        return getApplication<Application>().resources.displayMetrics.density
+    }
+
+    private fun scaledDisplayDensity(): Float {
+        val resources = getApplication<Application>().resources
+        return resources.displayMetrics.density * resources.configuration.fontScale
+    }
+
+    private fun selectedText(): CollageText? {
+        val state = _uiState.value
+        val id = state.selectedTextId ?: return null
+        return state.texts.firstOrNull { it.id == id }
     }
 
     private fun updateSelected(transform: (CollagePhoto) -> CollagePhoto) {

@@ -34,6 +34,10 @@ object CollageRenderer {
         cornerFraction: Float,
         backgroundColor: Int,
         cells: List<NormCell> = template.cells,
+        texts: List<CollageText> = emptyList(),
+        density: Float = 1f,
+        scaledDensity: Float = 1f,
+        previewWidth: Float = 0f,
     ): Bitmap {
         val (width, height) = outputSize(ratio)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -63,6 +67,18 @@ object CollageRenderer {
             }
             drawPhoto(canvas, photo, dest, paint)
             canvas.restore()
+        }
+        val layoutScale = if (previewWidth > 1f) width / previewWidth else 1f
+        texts.forEach { text ->
+            CollageTextRenderer.draw(
+                canvas = canvas,
+                text = text,
+                canvasWidth = width.toFloat(),
+                canvasHeight = height.toFloat(),
+                density = density,
+                scaledDensity = scaledDensity,
+                layoutScale = layoutScale,
+            )
         }
         return output
     }

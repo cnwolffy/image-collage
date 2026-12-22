@@ -65,7 +65,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,6 +85,7 @@ import android.graphics.RectF
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -242,6 +245,17 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .fillMaxSize()
                     .padding(innerPadding),
             )
+        } else if (state.textInputOpen) {
+            BackHandler(onBack = viewModel::cancelTextInput)
+            TextInputScreen(
+                value = state.textInputValue,
+                onValueChange = viewModel::updateTextInput,
+                onCancel = viewModel::cancelTextInput,
+                onConfirm = viewModel::confirmTextInput,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
         } else {
             EditorContent(
                 state = state,
@@ -249,6 +263,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     when {
                         state.editingAllPhotos && state.filterEditing -> viewModel.cancelFilterEditor()
                         state.editingAllPhotos && state.adjustEditing -> viewModel.cancelAdjustEditor()
+                        state.textToolbarOpen -> viewModel.closeTextToolbar()
                         state.moreMenuOpen -> viewModel.dismissMoreMenu()
                         else -> viewModel.clearCollage()
                     }
@@ -265,6 +280,66 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onGlobalFilter = viewModel::openGlobalFilterEditor,
                 onGlobalAdjust = viewModel::openGlobalAdjustEditor,
                 onAddPhoto = { launchAddPhotos() },
+                onAddText = viewModel::addText,
+                onTextEdit = viewModel::openTextInput,
+                onTextPanel = viewModel::setTextPanel,
+                onTextDone = viewModel::closeTextToolbar,
+                onTextColor = { color -> viewModel.updateSelectedText { it.copy(color = color) } },
+                onTextFont = { font -> viewModel.updateSelectedText { it.copy(font = font) } },
+                onTextStrokeColor = { color ->
+                    viewModel.updateSelectedText {
+                        it.copy(
+                            strokeColor = color,
+                            strokeWidth = if (color == null) 0f else it.strokeWidth.coerceAtLeast(1f),
+                        )
+                    }
+                },
+                onTextStrokeWidth = { width -> viewModel.updateSelectedText { it.copy(strokeWidth = width) } },
+                onTextShadowColor = { color ->
+                    viewModel.updateSelectedText {
+                        if (color == null) {
+                            it.copy(shadowEnabled = false, shadowOffset = 0f, shadowBlur = 0f)
+                        } else {
+                            it.copy(
+                                shadowEnabled = true,
+                                shadowColor = color,
+                                shadowBlur = if (it.shadowEnabled) it.shadowBlur.coerceAtLeast(1f) else 1f,
+                                shadowOffset = if (it.shadowEnabled && it.shadowOffset != 0f) {
+                                    it.shadowOffset
+                                } else {
+                                    4f
+                                },
+                            )
+                        }
+                    }
+                },
+                onTextShadowOffset = { offset ->
+                    viewModel.updateSelectedText {
+                        it.copy(
+                            shadowEnabled = true,
+                            shadowOffset = offset,
+                            shadowBlur = it.shadowBlur.coerceAtLeast(1f),
+                        )
+                    }
+                },
+                onTextShadowBlur = { blur ->
+                    viewModel.updateSelectedText {
+                        it.copy(
+                            shadowEnabled = true,
+                            shadowBlur = blur,
+                            shadowOffset = if (it.shadowEnabled && it.shadowOffset != 0f) it.shadowOffset else 4f,
+                        )
+                    }
+                },
+                onTextBackground = { color -> viewModel.updateSelectedText { it.copy(backgroundColor = color) } },
+                onTextAlign = { align -> viewModel.updateSelectedText { it.copy(align = align) } },
+                onTextSelected = viewModel::selectText,
+                onTextDeselected = viewModel::closeTextToolbar,
+                onTextTransform = viewModel::transformSelectedText,
+                onTextDelete = viewModel::requestDeleteText,
+                onTextDeleteConfirm = viewModel::confirmDeleteText,
+                onTextDeleteCancel = viewModel::cancelDeleteText,
+                onPreviewSize = viewModel::setPreviewSize,
                 onPreviewFilter = viewModel::previewFilter,
                 onPreviewAdjust = viewModel::previewAdjust,
                 onSelectTemplate = viewModel::selectTemplate,
@@ -274,6 +349,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onCornerChange = viewModel::setCorner,
                 onBackgroundChange = viewModel::setBackground,
                 onCellTapped = viewModel::onCellTapped,
+                onClearSelection = viewModel::clearSelection,
                 onTransformSelected = viewModel::transformSelected,
                 onResizeStart = viewModel::startResizeCellEdge,
                 onResizeCellEdge = viewModel::resizeCellEdge,
@@ -341,6 +417,26 @@ private fun EditorContent(
     onGlobalFilter: () -> Unit,
     onGlobalAdjust: () -> Unit,
     onAddPhoto: () -> Unit,
+    onAddText: () -> Unit,
+    onTextEdit: () -> Unit,
+    onTextPanel: (TextPanel) -> Unit,
+    onTextDone: () -> Unit,
+    onTextColor: (Int) -> Unit,
+    onTextFont: (TextFont) -> Unit,
+    onTextStrokeColor: (Int?) -> Unit,
+    onTextStrokeWidth: (Float) -> Unit,
+    onTextShadowColor: (Int?) -> Unit,
+    onTextShadowOffset: (Float) -> Unit,
+    onTextShadowBlur: (Float) -> Unit,
+    onTextBackground: (Int?) -> Unit,
+    onTextAlign: (TextAlign) -> Unit,
+    onTextSelected: (Long) -> Unit,
+    onTextDeselected: () -> Unit,
+    onTextTransform: (Float, Float, Float, Float) -> Unit,
+    onTextDelete: () -> Unit,
+    onTextDeleteConfirm: () -> Unit,
+    onTextDeleteCancel: () -> Unit,
+    onPreviewSize: (Float, Float) -> Unit,
     onPreviewFilter: (PhotoFilter) -> Unit,
     onPreviewAdjust: (PhotoAdjust) -> Unit,
     onSelectTemplate: (CollageTemplate) -> Unit,
@@ -350,6 +446,7 @@ private fun EditorContent(
     onCornerChange: (Float) -> Unit,
     onBackgroundChange: (Color) -> Unit,
     onCellTapped: (Int) -> Unit,
+    onClearSelection: () -> Unit,
     onTransformSelected: (Float, Float, Float) -> Unit,
     onResizeStart: () -> Unit,
     onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
@@ -381,7 +478,7 @@ private fun EditorContent(
     val latestThumbnails = rememberUpdatedState(thumbnails)
     val previewAdjust = if (draggingAdjust) liveAdjust else state.pendingAdjust
 
-    BackHandler(enabled = state.moreMenuOpen || globalEditing, onBack = onBack)
+    BackHandler(enabled = state.moreMenuOpen || globalEditing || state.textToolbarOpen, onBack = onBack)
 
     LaunchedEffect(state.pendingAdjust, globalAdjustEditing) {
         if (!draggingAdjust) liveAdjust = state.pendingAdjust
@@ -520,7 +617,16 @@ private fun EditorContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .clickable(
+                    enabled = !globalEditing && (
+                        state.selectedCell != null ||
+                            state.selectedTextId != null ||
+                            state.tool != null ||
+                            state.moreMenuOpen
+                        ),
+                    onClick = onClearSelection,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val canvasModifier = if (maxWidth / maxHeight > state.ratio.aspect) {
@@ -539,10 +645,16 @@ private fun EditorContent(
                 CollagePreview(
                     state = previewState,
                     onCellTapped = if (globalEditing) ({}) else onCellTapped,
+                    onClearSelection = if (globalEditing) ({}) else onClearSelection,
                     onTransformSelected = if (globalEditing) ({ _, _, _ -> }) else onTransformSelected,
                     onResizeStart = if (globalEditing) ({}) else onResizeStart,
                     onResizeCellEdge = if (globalEditing) ({ _, _, _, _ -> }) else onResizeCellEdge,
                     onResizeEnd = if (globalEditing) ({}) else onResizeEnd,
+                    onTextSelected = if (globalEditing) ({}) else onTextSelected,
+                    onTextDeselected = if (globalEditing) ({}) else onTextDeselected,
+                    onTextTransform = if (globalEditing) ({ _, _, _, _ -> }) else onTextTransform,
+                    onTextDelete = if (globalEditing) ({}) else onTextDelete,
+                    onPreviewSize = onPreviewSize,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -581,27 +693,61 @@ private fun EditorContent(
                     if (!draggingAdjustNow[0]) onPreviewAdjust(next)
                 },
             )
-            state.selectedCell != null -> PhotoToolbar(
-                waitingForSwap = state.waitingForSwap,
-                mirrored = state.photos.getOrNull(state.selectedCell)?.flipHorizontal == true,
-                flipped = state.photos.getOrNull(state.selectedCell)?.flipVertical == true,
-                onSwap = onSwap,
-                onFit = onFit,
-                onRotate = onRotate,
-                onMirror = onMirror,
-                onFlip = onFlip,
-                onDelete = onDelete,
-                onCrop = onCrop,
-                onFilter = onFilter,
-                onAdjust = onAdjust,
-                onMosaic = onMosaic,
-                onComingSoon = onComingSoon,
-            )
+            state.textToolbarOpen && state.texts.any { it.id == state.selectedTextId } -> {
+                val selectedText = state.texts.first { it.id == state.selectedTextId }
+                TextStyleToolbar(
+                    text = selectedText,
+                    panel = state.textPanel,
+                    onEdit = onTextEdit,
+                    onPanel = onTextPanel,
+                    onDone = onTextDone,
+                    onColor = onTextColor,
+                    onFont = onTextFont,
+                    onStrokeColor = onTextStrokeColor,
+                    onStrokeWidth = onTextStrokeWidth,
+                    onShadowColor = onTextShadowColor,
+                    onShadowOffset = onTextShadowOffset,
+                    onShadowBlur = onTextShadowBlur,
+                    onBackground = onTextBackground,
+                    onAlign = onTextAlign,
+                )
+            }
+            state.selectedCell != null -> Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PhotoToolbar(
+                    waitingForSwap = state.waitingForSwap,
+                    mirrored = state.photos.getOrNull(state.selectedCell)?.flipHorizontal == true,
+                    flipped = state.photos.getOrNull(state.selectedCell)?.flipVertical == true,
+                    onSwap = onSwap,
+                    onFit = onFit,
+                    onRotate = onRotate,
+                    onMirror = onMirror,
+                    onFlip = onFlip,
+                    onDelete = onDelete,
+                    onCrop = onCrop,
+                    onFilter = onFilter,
+                    onAdjust = onAdjust,
+                    onMosaic = onMosaic,
+                    onComingSoon = onComingSoon,
+                )
+                Image(
+                    painter = painterResource(R.mipmap.hide),
+                    contentDescription = stringResource(R.string.photo_hide),
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .size(28.dp)
+                        .clickable(onClick = onClearSelection),
+                    colorFilter = ColorFilter.tint(Color.White),
+                )
+            }
             else -> {
                 when {
                     state.moreMenuOpen -> MoreToolsPanel(
                         onFilter = onGlobalFilter,
                         onAdjust = onGlobalAdjust,
+                        onAddText = onAddText,
                         onAddPhoto = onAddPhoto,
                     )
                     state.tool != null -> ToolPanel(
@@ -621,6 +767,12 @@ private fun EditorContent(
                     onToggleMore = onToggleMore,
                 )
             }
+        }
+        if (state.pendingDeleteText) {
+            DeleteTextDialog(
+                onConfirm = onTextDeleteConfirm,
+                onDismiss = onTextDeleteCancel,
+            )
         }
     }
 }
@@ -914,6 +1066,7 @@ private fun BottomTools(
 private fun MoreToolsPanel(
     onFilter: () -> Unit,
     onAdjust: () -> Unit,
+    onAddText: () -> Unit,
     onAddPhoto: () -> Unit,
 ) {
     Row(
@@ -933,6 +1086,11 @@ private fun MoreToolsPanel(
             iconRes = R.mipmap.photo_adjust,
             label = stringResource(R.string.photo_adjust),
             onClick = onAdjust,
+        )
+        MoreToolItem(
+            iconRes = R.mipmap.text,
+            label = stringResource(R.string.more_text),
+            onClick = onAddText,
         )
         MoreToolItem(
             iconRes = R.mipmap.add,
@@ -1112,38 +1270,141 @@ private fun CollagePreview(
     onResizeStart: () -> Unit,
     onResizeCellEdge: (Int, Int, Float, Float) -> Unit,
     onResizeEnd: () -> Unit,
+    onClearSelection: () -> Unit,
+    onTextSelected: (Long) -> Unit,
+    onTextDeselected: () -> Unit,
+    onTextTransform: (Float, Float, Float, Float) -> Unit,
+    onTextDelete: () -> Unit,
+    onPreviewSize: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     val horizontalHandle = ImageBitmap.imageResource(R.mipmap.resize_horizontal)
     val verticalHandle = ImageBitmap.imageResource(R.mipmap.resize_vertical)
+    val density = LocalDensity.current
     val currentState = rememberUpdatedState(state)
     val currentOnCellTapped = rememberUpdatedState(onCellTapped)
     val currentOnTransformSelected = rememberUpdatedState(onTransformSelected)
     val currentOnResizeStart = rememberUpdatedState(onResizeStart)
     val currentOnResizeCellEdge = rememberUpdatedState(onResizeCellEdge)
     val currentOnResizeEnd = rememberUpdatedState(onResizeEnd)
+    val currentOnClearSelection = rememberUpdatedState(onClearSelection)
+    val currentOnTextSelected = rememberUpdatedState(onTextSelected)
+    val currentOnTextDeselected = rememberUpdatedState(onTextDeselected)
+    val currentOnTextTransform = rememberUpdatedState(onTextTransform)
+    val currentOnTextDelete = rememberUpdatedState(onTextDelete)
+    val currentOnPreviewSize = rememberUpdatedState(onPreviewSize)
     Canvas(
         modifier = modifier
+            .onSizeChanged { size ->
+                currentOnPreviewSize.value(size.width.toFloat(), size.height.toFloat())
+            }
             .pointerInput(Unit) {
-                detectTapGestures { offset ->
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (currentState.value.selectedTextId != null) {
+                            currentOnTextDeselected.value()
+                        }
+                    },
+                    onTap = { offset ->
+                        val snapshot = currentState.value
+                        val canvasWidth = size.width.toFloat()
+                        val canvasHeight = size.height.toFloat()
+                        val selectedText = snapshot.texts.firstOrNull { it.id == snapshot.selectedTextId }
+                        if (selectedText != null) {
+                            val handles = CollageTextRenderer.handleCenters(
+                                text = selectedText,
+                                canvasWidth = canvasWidth,
+                                canvasHeight = canvasHeight,
+                                density = density.density,
+                                scaledDensity = density.fontScale * density.density,
+                            )
+                            val hit = 28.dp.toPx()
+                            if (hypot(offset.x - handles.first.first, offset.y - handles.first.second) <= hit) {
+                                currentOnTextDelete.value()
+                                return@detectTapGestures
+                            }
+                        }
+                        val hitText = snapshot.texts.asReversed().firstOrNull { text ->
+                            CollageTextRenderer.hitTest(
+                                text = text,
+                                x = offset.x,
+                                y = offset.y,
+                                canvasWidth = canvasWidth,
+                                canvasHeight = canvasHeight,
+                                density = density.density,
+                                scaledDensity = density.fontScale * density.density,
+                            )
+                        }
+                        if (hitText != null) {
+                            currentOnTextSelected.value(hitText.id)
+                            return@detectTapGestures
+                        }
+                        val cells = layoutCollage(
+                            canvasWidth = canvasWidth,
+                            canvasHeight = canvasHeight,
+                            cells = snapshot.cells,
+                            outerFraction = snapshot.outerFraction,
+                            innerFraction = snapshot.innerFraction,
+                        )
+                        val index = cells.indexOfFirst { it.contains(offset.x, offset.y) }
+                        if (index >= 0) {
+                            currentOnCellTapped.value(index)
+                        } else {
+                            currentOnClearSelection.value()
+                        }
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, rotation ->
                     val snapshot = currentState.value
-                    val cells = layoutCollage(
-                        canvasWidth = size.width.toFloat(),
-                        canvasHeight = size.height.toFloat(),
-                        cells = snapshot.cells,
-                        outerFraction = snapshot.outerFraction,
-                        innerFraction = snapshot.innerFraction,
-                    )
-                    val index = cells.indexOfFirst { it.contains(offset.x, offset.y) }
-                    if (index >= 0) currentOnCellTapped.value(index)
+                    if (snapshot.selectedTextId != null) {
+                        currentOnTextTransform.value(pan.x, pan.y, zoom, rotation)
+                    } else if (snapshot.selectedCell != null && !snapshot.waitingForSwap) {
+                        currentOnTransformSelected.value(zoom, pan.x, pan.y)
+                    }
                 }
             }
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
+                val handleHitRadius = 28.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown()
                     val snapshot = currentState.value
-                    if (snapshot.selectedCell != null && !snapshot.waitingForSwap) {
-                        currentOnTransformSelected.value(zoom, pan.x, pan.y)
+                    val selectedText = snapshot.texts.firstOrNull { it.id == snapshot.selectedTextId }
+                        ?: return@awaitEachGesture
+                    val canvasWidth = size.width.toFloat()
+                    val canvasHeight = size.height.toFloat()
+                    val handles = CollageTextRenderer.handleCenters(
+                        text = selectedText,
+                        canvasWidth = canvasWidth,
+                        canvasHeight = canvasHeight,
+                        density = density.density,
+                        scaledDensity = density.fontScale * density.density,
+                    )
+                    val transform = handles.second
+                    if (hypot(down.position.x - transform.first, down.position.y - transform.second) > handleHitRadius) {
+                        return@awaitEachGesture
+                    }
+                    down.consume()
+                    val cx = selectedText.centerX * canvasWidth
+                    val cy = selectedText.centerY * canvasHeight
+                    var lastDistance = CollageTextRenderer.distance(down.position.x, down.position.y, cx, cy)
+                    var lastAngle = CollageTextRenderer.angleOf(down.position.x, down.position.y, cx, cy)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (change.changedToUp() || !change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        change.consume()
+                        val distance = CollageTextRenderer.distance(change.position.x, change.position.y, cx, cy)
+                        val angle = CollageTextRenderer.angleOf(change.position.x, change.position.y, cx, cy)
+                        val zoom = if (lastDistance > 1f) distance / lastDistance else 1f
+                        currentOnTextTransform.value(0f, 0f, zoom, angle - lastAngle)
+                        lastDistance = distance
+                        lastAngle = angle
                     }
                 }
             }
@@ -1263,6 +1524,53 @@ private fun CollagePreview(
                     dstSize = IntSize(handlePx.roundToInt(), handlePx.roundToInt()),
                 )
             }
+        }
+        val scaledDensity = density.fontScale * density.density
+        state.texts.forEach { text ->
+            drawContext.canvas.nativeCanvas.let { native ->
+                CollageTextRenderer.draw(
+                    canvas = native,
+                    text = text,
+                    canvasWidth = size.width,
+                    canvasHeight = size.height,
+                    density = density.density,
+                    scaledDensity = scaledDensity,
+                )
+            }
+        }
+        val selectedText = state.texts.firstOrNull { it.id == state.selectedTextId }
+        if (selectedText != null) {
+            val metrics = CollageTextRenderer.metrics(selectedText, density.density, scaledDensity)
+            val cx = selectedText.centerX * size.width
+            val cy = selectedText.centerY * size.height
+            drawContext.canvas.nativeCanvas.let { native ->
+                native.save()
+                native.translate(cx, cy)
+                native.rotate(selectedText.rotation)
+                val box = android.graphics.RectF(
+                    -metrics.width * selectedText.scale / 2f,
+                    -metrics.height * selectedText.scale / 2f,
+                    metrics.width * selectedText.scale / 2f,
+                    metrics.height * selectedText.scale / 2f,
+                )
+                val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#3D8BFF")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3.dp.toPx()
+                }
+                native.drawRect(box, border)
+                native.restore()
+            }
+            val handles = CollageTextRenderer.handleCenters(
+                text = selectedText,
+                canvasWidth = size.width,
+                canvasHeight = size.height,
+                density = density.density,
+                scaledDensity = scaledDensity,
+            )
+            val handleRadius = 14.dp.toPx()
+            drawCircle(color = Color(0xCC888888), radius = handleRadius, center = androidx.compose.ui.geometry.Offset(handles.first.first, handles.first.second))
+            drawCircle(color = EditorBlue, radius = handleRadius, center = androidx.compose.ui.geometry.Offset(handles.second.first, handles.second.second))
         }
     }
 }

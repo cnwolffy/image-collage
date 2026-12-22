@@ -1,0 +1,1 @@
+.\gradlew.bat assembleDebug --offline;Copy-Item -Force ".\app\build\outputs\apk\debug\app-debug.apk" ".\image-collage-debug.apk";if (Test-Path "F:\") { Copy-Item -Force ".\app\build\outputs\apk\debug\app-debug.apk" "F:\image-collage-debug.apk" };D:\Apps\Android\SDK\platform-tools\adb.exe -s emulator-5554 install -r ".\app\build\outputs\apk\debug\app-debug.apk"
