@@ -150,72 +150,95 @@ fun AdjustEditorScreen(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(AdjustBlack)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (dragging) {
-                    Text(
-                        text = currentValue.toString(),
-                        color = Color.White,
-                        fontSize = 16.sp,
-                    )
-                }
-            }
-            Slider(
-                value = currentValue.toFloat(),
-                onValueChange = { value ->
-                    dragging = true
-                    onAdjust(adjust.withValue(selected, value.toInt()))
-                },
-                onValueChangeFinished = { dragging = false },
-                valueRange = selected.min.toFloat()..selected.max.toFloat(),
-                enabled = !applying,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color(0xFF5A5A5A),
-                    inactiveTrackColor = Color(0xFF5A5A5A),
-                ),
-                thumb = {
-                    Image(
-                        painter = painterResource(R.mipmap.adjust_thumb),
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                    )
-                },
-            )
-        }
+        AdjustControls(
+            adjust = adjust,
+            selected = selected,
+            dragging = dragging,
+            applying = applying,
+            onSelected = { selected = it },
+            onDragging = { dragging = it },
+            onAdjust = onAdjust,
+        )
+    }
+}
 
-        Row(
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AdjustControls(
+    adjust: PhotoAdjust,
+    selected: AdjustKind,
+    dragging: Boolean,
+    applying: Boolean,
+    onSelected: (AdjustKind) -> Unit,
+    onDragging: (Boolean) -> Unit,
+    onAdjust: (PhotoAdjust) -> Unit,
+) {
+    val currentValue = adjust.valueOf(selected)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AdjustBlack)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(96.dp)
-                .background(AdjustBlack)
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+                .height(28.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            AdjustKind.entries.forEach { kind ->
-                AdjustToolButton(
-                    kind = kind,
-                    selected = kind == selected,
-                    enabled = !applying,
-                    onClick = { selected = kind },
+            if (dragging) {
+                Text(
+                    text = currentValue.toString(),
+                    color = Color.White,
+                    fontSize = 16.sp,
                 )
             }
-            AdjustResetButton(
+        }
+        Slider(
+            value = currentValue.toFloat(),
+            onValueChange = { value ->
+                onDragging(true)
+                onAdjust(adjust.withValue(selected, value.toInt()))
+            },
+            onValueChangeFinished = { onDragging(false) },
+            valueRange = selected.min.toFloat()..selected.max.toFloat(),
+            enabled = !applying,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color(0xFF5A5A5A),
+                inactiveTrackColor = Color(0xFF5A5A5A),
+            ),
+            thumb = {
+                Image(
+                    painter = painterResource(R.mipmap.adjust_thumb),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                )
+            },
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .background(AdjustBlack)
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AdjustKind.entries.forEach { kind ->
+            AdjustToolButton(
+                kind = kind,
+                selected = kind == selected,
                 enabled = !applying,
-                onClick = { onAdjust(PhotoAdjust.NONE) },
+                onClick = { onSelected(kind) },
             )
         }
+        AdjustResetButton(
+            enabled = !applying,
+            onClick = { onAdjust(PhotoAdjust.NONE) },
+        )
     }
 }
 

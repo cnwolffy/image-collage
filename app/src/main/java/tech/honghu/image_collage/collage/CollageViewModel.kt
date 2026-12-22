@@ -38,6 +38,10 @@ data class CollageUiState(
     val waitingForSwap: Boolean = false,
     val loading: Boolean = false,
     val saving: Boolean = false,
+    val moreMenuOpen: Boolean = false,
+    val editingAllPhotos: Boolean = false,
+    val globalFilter: PhotoFilter = PhotoFilter.NONE,
+    val globalAdjust: PhotoAdjust = PhotoAdjust.NONE,
     val filterEditing: Boolean = false,
     val pendingFilter: PhotoFilter = PhotoFilter.NONE,
     val applyingFilter: Boolean = false,
@@ -50,6 +54,12 @@ data class CollageUiState(
     val applyingAdjust: Boolean = false,
     val message: String? = null,
 ) {
+    val remainingSlots: Int
+        get() = (MAX_PHOTOS - photos.size).coerceAtLeast(0)
+
+    companion object {
+        const val MAX_PHOTOS = 9
+    }
     val canSave: Boolean
         get() = photos.size >= template.slotCount &&
             !loading &&
@@ -103,6 +113,10 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     selectedCell = null,
                     waitingForSwap = false,
                     loading = false,
+                    moreMenuOpen = false,
+                    editingAllPhotos = false,
+                    globalFilter = PhotoFilter.NONE,
+                    globalAdjust = PhotoAdjust.NONE,
                     filterEditing = false,
                     applyingFilter = false,
                     pendingFilter = PhotoFilter.NONE,
@@ -118,6 +132,54 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             }
             previous.forEach { photo ->
                 if (loaded.none { it.bitmap === photo.bitmap }) photo.recycle()
+            }
+        }
+    }
+
+    fun onPhotosAdded(uris: List<Uri>, fullMessage: String, loadFailedMessage: String) {
+        val state = _uiState.value
+        if (state.photos.isEmpty() || uris.isEmpty() || state.loading) return
+        val remaining = state.remainingSlots
+        if (remaining <= 0) {
+            _uiState.update { it.copy(message = fullMessage, moreMenuOpen = false) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, message = null, moreMenuOpen = false) }
+            val accepted = uris.take(remaining)
+            val loaded = withContext(Dispatchers.IO) {
+                accepted.mapNotNull { uri -> BitmapLoader.load(getApplication(), uri) }
+                    .map { bitmap ->
+                        CollagePhoto(bitmap = bitmap)
+                    }
+            }
+            if (loaded.isEmpty()) {
+                _uiState.update { it.copy(loading = false, message = loadFailedMessage) }
+                return@launch
+            }
+
+            val latest = _uiState.value
+            val styled = loaded.map { photo ->
+                photo.withLooks(latest.globalFilter, latest.globalAdjust)
+            }
+            val photos = latest.photos + styled
+            val nextTemplate = CollageTemplate.resolve(photos.size, latest.template)
+            resizeStartCells = null
+            _uiState.update {
+                it.copy(
+                    photos = photos,
+                    template = nextTemplate,
+                    cells = nextTemplate.cells,
+                    selectedCell = null,
+                    waitingForSwap = false,
+                    loading = false,
+                    message = when {
+                        loaded.size < accepted.size -> loadFailedMessage
+                        uris.size > remaining -> fullMessage
+                        else -> null
+                    },
+                )
             }
         }
     }
@@ -145,8 +207,24 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                 tool = if (it.tool == tool) null else tool,
                 selectedCell = null,
                 waitingForSwap = false,
+                moreMenuOpen = false,
             )
         }
+    }
+
+    fun toggleMoreMenu() {
+        _uiState.update {
+            it.copy(
+                moreMenuOpen = !it.moreMenuOpen,
+                selectedCell = null,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun dismissMoreMenu() {
+        if (!_uiState.value.moreMenuOpen) return
+        _uiState.update { it.copy(moreMenuOpen = false) }
     }
 
     fun setOuter(fraction: Float) {
@@ -210,28 +288,62 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update {
             it.copy(
                 filterEditing = true,
+                editingAllPhotos = false,
                 pendingFilter = photo.filter,
                 applyingFilter = false,
                 waitingForSwap = false,
+                moreMenuOpen = false,
+            )
+        }
+    }
+
+    fun openGlobalFilterEditor() {
+        val state = _uiState.value
+        if (state.photos.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                filterEditing = true,
+                editingAllPhotos = true,
+                pendingFilter = state.globalFilter,
+                pendingAdjust = PhotoAdjust.NONE,
+                applyingFilter = false,
+                selectedCell = null,
+                waitingForSwap = false,
+                moreMenuOpen = false,
             )
         }
     }
 
     fun previewFilter(filter: PhotoFilter) {
         if (!_uiState.value.filterEditing || _uiState.value.applyingFilter) return
-        _uiState.update { it.copy(pendingFilter = filter) }
+        _uiState.update {
+            if (it.editingAllPhotos) {
+                it.copy(pendingFilter = filter, pendingAdjust = PhotoAdjust.NONE)
+            } else {
+                it.copy(pendingFilter = filter)
+            }
+        }
     }
 
     fun cancelFilterEditor() {
         if (_uiState.value.applyingFilter) return
         _uiState.update {
-            it.copy(filterEditing = false, pendingFilter = PhotoFilter.NONE, applyingFilter = false)
+            it.copy(
+                filterEditing = false,
+                editingAllPhotos = false,
+                pendingFilter = PhotoFilter.NONE,
+                applyingFilter = false,
+            )
         }
     }
 
     fun confirmFilterEditor() {
         val state = _uiState.value
         if (!state.filterEditing || state.applyingFilter) return
+        if (state.editingAllPhotos) {
+            confirmGlobalFilter(state.pendingFilter)
+            return
+        }
         val index = state.selectedCell ?: return
         val current = state.photos.getOrNull(index) ?: return
         val filter = state.pendingFilter
@@ -264,6 +376,64 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     if (filtered !== updated.bitmap && !filtered.isRecycled) filtered.recycle()
                 }
                 _uiState.update { it.copy(applyingFilter = false, filterEditing = false) }
+            }
+        }
+    }
+
+    private fun confirmGlobalFilter(filter: PhotoFilter) {
+        val state = _uiState.value
+        if (state.photos.all { it.filter == filter && it.adjust.isIdentity } &&
+            state.globalFilter == filter &&
+            state.globalAdjust.isIdentity
+        ) {
+            _uiState.update {
+                it.copy(
+                    filterEditing = false,
+                    editingAllPhotos = false,
+                    pendingFilter = PhotoFilter.NONE,
+                    applyingFilter = false,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingFilter = true) }
+            val snapshot = _uiState.value.photos
+            val updated = withContext(Dispatchers.IO) {
+                snapshot.map { photo -> photo.withLooks(filter, PhotoAdjust.NONE) }
+            }
+            val latest = _uiState.value
+            if (latest.photos.size == snapshot.size &&
+                latest.photos.indices.all { latest.photos[it].bitmap === snapshot[it].bitmap }
+            ) {
+                _uiState.update {
+                    it.copy(
+                        photos = updated,
+                        globalFilter = filter,
+                        globalAdjust = PhotoAdjust.NONE,
+                        filterEditing = false,
+                        editingAllPhotos = false,
+                        pendingFilter = PhotoFilter.NONE,
+                        applyingFilter = false,
+                    )
+                }
+            } else {
+                updated.forEachIndexed { index, photo ->
+                    if (photo !== snapshot.getOrNull(index)) {
+                        photo.filteredBitmap?.let { processed ->
+                            if (processed !== photo.bitmap && !processed.isRecycled) processed.recycle()
+                        }
+                        photo.mosaicBitmap?.let { mosaic ->
+                            if (mosaic !== photo.bitmap && mosaic !== photo.filteredBitmap && !mosaic.isRecycled) {
+                                mosaic.recycle()
+                            }
+                        }
+                    }
+                }
+                _uiState.update {
+                    it.copy(applyingFilter = false, filterEditing = false, editingAllPhotos = false)
+                }
             }
         }
     }
@@ -370,9 +540,27 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update {
             it.copy(
                 adjustEditing = true,
+                editingAllPhotos = false,
                 pendingAdjust = photo.adjust,
                 applyingAdjust = false,
                 waitingForSwap = false,
+                moreMenuOpen = false,
+            )
+        }
+    }
+
+    fun openGlobalAdjustEditor() {
+        val state = _uiState.value
+        if (state.photos.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                adjustEditing = true,
+                editingAllPhotos = true,
+                pendingAdjust = state.globalAdjust,
+                applyingAdjust = false,
+                selectedCell = null,
+                waitingForSwap = false,
+                moreMenuOpen = false,
             )
         }
     }
@@ -385,13 +573,22 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     fun cancelAdjustEditor() {
         if (_uiState.value.applyingAdjust) return
         _uiState.update {
-            it.copy(adjustEditing = false, pendingAdjust = PhotoAdjust.NONE, applyingAdjust = false)
+            it.copy(
+                adjustEditing = false,
+                editingAllPhotos = false,
+                pendingAdjust = PhotoAdjust.NONE,
+                applyingAdjust = false,
+            )
         }
     }
 
     fun confirmAdjustEditor() {
         val state = _uiState.value
         if (!state.adjustEditing || state.applyingAdjust) return
+        if (state.editingAllPhotos) {
+            confirmGlobalAdjust(state.pendingAdjust)
+            return
+        }
         val index = state.selectedCell ?: return
         val current = state.photos.getOrNull(index) ?: return
         val adjust = state.pendingAdjust
@@ -427,6 +624,60 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 _uiState.update { it.copy(applyingAdjust = false, adjustEditing = false) }
+            }
+        }
+    }
+
+    private fun confirmGlobalAdjust(adjust: PhotoAdjust) {
+        val state = _uiState.value
+        if (state.photos.all { it.adjust == adjust } && state.globalAdjust == adjust) {
+            _uiState.update {
+                it.copy(
+                    adjustEditing = false,
+                    editingAllPhotos = false,
+                    pendingAdjust = PhotoAdjust.NONE,
+                    applyingAdjust = false,
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingAdjust = true) }
+            val snapshot = _uiState.value.photos
+            val updated = withContext(Dispatchers.IO) {
+                snapshot.map { photo -> photo.withLooks(photo.filter, adjust) }
+            }
+            val latest = _uiState.value
+            if (latest.photos.size == snapshot.size &&
+                latest.photos.indices.all { latest.photos[it].bitmap === snapshot[it].bitmap }
+            ) {
+                _uiState.update {
+                    it.copy(
+                        photos = updated,
+                        globalAdjust = adjust,
+                        adjustEditing = false,
+                        editingAllPhotos = false,
+                        pendingAdjust = PhotoAdjust.NONE,
+                        applyingAdjust = false,
+                    )
+                }
+            } else {
+                updated.forEachIndexed { index, photo ->
+                    if (photo !== snapshot.getOrNull(index)) {
+                        photo.filteredBitmap?.let { processed ->
+                            if (processed !== photo.bitmap && !processed.isRecycled) processed.recycle()
+                        }
+                        photo.mosaicBitmap?.let { mosaic ->
+                            if (mosaic !== photo.bitmap && mosaic !== photo.filteredBitmap && !mosaic.isRecycled) {
+                                mosaic.recycle()
+                            }
+                        }
+                    }
+                }
+                _uiState.update {
+                    it.copy(applyingAdjust = false, adjustEditing = false, editingAllPhotos = false)
+                }
             }
         }
     }

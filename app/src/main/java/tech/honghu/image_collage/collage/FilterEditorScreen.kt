@@ -168,25 +168,40 @@ fun FilterEditorScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(118.dp)
-                .background(FilterStripBg)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PhotoFilter.strip.forEach { filter ->
-                FilterThumb(
-                    filter = filter,
-                    bitmap = thumbnails[filter],
-                    selected = filter == selected,
-                    enabled = !applying,
-                    onClick = { onSelect(filter) },
-                )
-            }
+        FilterStrip(
+            thumbnails = thumbnails,
+            selected = selected,
+            enabled = !applying,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+internal fun FilterStrip(
+    thumbnails: Map<PhotoFilter, Bitmap>,
+    selected: PhotoFilter,
+    enabled: Boolean,
+    onSelect: (PhotoFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(118.dp)
+            .background(FilterStripBg)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PhotoFilter.strip.forEach { filter ->
+            FilterThumb(
+                filter = filter,
+                bitmap = thumbnails[filter],
+                selected = filter == selected,
+                enabled = enabled,
+                onClick = { onSelect(filter) },
+            )
         }
     }
 }

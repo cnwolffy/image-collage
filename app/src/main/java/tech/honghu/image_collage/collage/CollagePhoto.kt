@@ -30,11 +30,16 @@ data class CollagePhoto(
         }
 
     fun withAppliedFilter(next: PhotoFilter): CollagePhoto {
-        return copy(filter = next).rebuildLooks()
+        return withLooks(next, adjust)
     }
 
     fun withAppliedAdjust(next: PhotoAdjust): CollagePhoto {
-        return copy(adjust = next).rebuildLooks()
+        return withLooks(filter, next)
+    }
+
+    fun withLooks(nextFilter: PhotoFilter, nextAdjust: PhotoAdjust): CollagePhoto {
+        if (nextFilter == filter && nextAdjust == adjust) return this
+        return copy(filter = nextFilter, adjust = nextAdjust).rebuildLooks()
     }
 
     fun rotatedClockwise(): CollagePhoto {
@@ -57,20 +62,32 @@ data class CollagePhoto(
     }
 
     fun withCrop(rect: CropRect): CollagePhoto {
-        val cropped = PhotoCropper.crop(bitmap, rect)
+        val mapped = cropRectOnBitmap(rect)
+        val cropped = PhotoCropper.crop(bitmap, mapped)
         val croppedStrokes = mosaicStrokes.map { it.cropped(rect) }
-        recycleFiltered()
-        recycleMosaic()
         return copy(
             bitmap = cropped,
             filteredBitmap = null,
             mosaicBitmap = null,
             mosaicStrokes = croppedStrokes,
-            fitInside = false,
+            fitInside = true,
             userScale = 1f,
             offsetX = 0f,
             offsetY = 0f,
         ).rebuildLooks()
+    }
+
+    private fun cropRectOnBitmap(rect: CropRect): CropRect {
+        val display = displayBitmap
+        if (display.width == bitmap.width && display.height == bitmap.height) return rect
+        val scaleX = bitmap.width.toFloat() / display.width.coerceAtLeast(1)
+        val scaleY = bitmap.height.toFloat() / display.height.coerceAtLeast(1)
+        return CropRect(
+            left = rect.left * scaleX,
+            top = rect.top * scaleY,
+            right = rect.right * scaleX,
+            bottom = rect.bottom * scaleY,
+        )
     }
 
     fun withMosaic(strokes: List<MosaicStroke>, blockSize: Int): CollagePhoto {

@@ -156,7 +156,7 @@ fun CropEditorScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(
-                onClick = { onConfirm(cropRect) },
+                onClick = { onConfirm(latestCropRect.value) },
                 enabled = !applying,
             ) {
                 Text(

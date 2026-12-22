@@ -2,7 +2,9 @@ package tech.honghu.image_collage.collage
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,10 +44,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -74,6 +79,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import tech.honghu.image_collage.R
 import android.graphics.Paint
 import android.graphics.RectF
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -102,11 +110,27 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     val permissionDeniedMessage = stringResource(R.string.permission_denied)
     val swapHint = stringResource(R.string.swap_hint)
     val comingSoon = stringResource(R.string.coming_soon)
+    val photosFullMessage = stringResource(R.string.photos_full)
+    var addingPhotos by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 9),
+        ActivityResultContracts.PickMultipleVisualMedia(maxItems = CollageUiState.MAX_PHOTOS),
     ) { uris ->
-        viewModel.onPhotosPicked(uris, needMoreMessage, loadFailedMessage)
+        if (addingPhotos) {
+            viewModel.onPhotosAdded(uris, photosFullMessage, loadFailedMessage)
+        } else {
+            viewModel.onPhotosPicked(uris, needMoreMessage, loadFailedMessage)
+        }
+        addingPhotos = false
+    }
+
+    val singlePhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onPhotosAdded(listOf(uri), photosFullMessage, loadFailedMessage)
+        }
+        addingPhotos = false
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -120,7 +144,24 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     }
 
     fun launchPicker() {
+        addingPhotos = false
         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    fun launchAddPhotos() {
+        val remaining = state.remainingSlots
+        if (remaining <= 0) {
+            viewModel.showMessage(photosFullMessage)
+            viewModel.dismissMoreMenu()
+            return
+        }
+        addingPhotos = true
+        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        if (remaining == 1) {
+            singlePhotoPicker.launch(request)
+        } else {
+            photoPicker.launch(request)
+        }
     }
 
     fun saveCollage() {
@@ -176,7 +217,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .fillMaxSize()
                     .padding(innerPadding),
             )
-        } else if (state.filterEditing && selectedPhoto != null) {
+        } else if (state.filterEditing && !state.editingAllPhotos && selectedPhoto != null) {
             FilterEditorScreen(
                 photo = selectedPhoto,
                 selected = state.pendingFilter,
@@ -188,7 +229,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .fillMaxSize()
                     .padding(innerPadding),
             )
-        } else if (state.adjustEditing && selectedPhoto != null) {
+        } else if (state.adjustEditing && !state.editingAllPhotos && selectedPhoto != null) {
             AdjustEditorScreen(
                 photo = selectedPhoto,
                 adjust = state.pendingAdjust,
@@ -203,9 +244,28 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         } else {
             EditorContent(
                 state = state,
-                onBack = viewModel::clearCollage,
-                onSave = { saveCollage() },
+                onBack = {
+                    when {
+                        state.editingAllPhotos && state.filterEditing -> viewModel.cancelFilterEditor()
+                        state.editingAllPhotos && state.adjustEditing -> viewModel.cancelAdjustEditor()
+                        state.moreMenuOpen -> viewModel.dismissMoreMenu()
+                        else -> viewModel.clearCollage()
+                    }
+                },
+                onSave = {
+                    when {
+                        state.editingAllPhotos && state.filterEditing -> viewModel.confirmFilterEditor()
+                        state.editingAllPhotos && state.adjustEditing -> viewModel.confirmAdjustEditor()
+                        else -> saveCollage()
+                    }
+                },
                 onSelectTool = viewModel::selectTool,
+                onToggleMore = viewModel::toggleMoreMenu,
+                onGlobalFilter = viewModel::openGlobalFilterEditor,
+                onGlobalAdjust = viewModel::openGlobalAdjustEditor,
+                onAddPhoto = { launchAddPhotos() },
+                onPreviewFilter = viewModel::previewFilter,
+                onPreviewAdjust = viewModel::previewAdjust,
                 onSelectTemplate = viewModel::selectTemplate,
                 onSelectRatio = viewModel::selectRatio,
                 onOuterChange = viewModel::setOuter,
@@ -274,6 +334,12 @@ private fun EditorContent(
     onBack: () -> Unit,
     onSave: () -> Unit,
     onSelectTool: (EditorTool) -> Unit,
+    onToggleMore: () -> Unit,
+    onGlobalFilter: () -> Unit,
+    onGlobalAdjust: () -> Unit,
+    onAddPhoto: () -> Unit,
+    onPreviewFilter: (PhotoFilter) -> Unit,
+    onPreviewAdjust: (PhotoAdjust) -> Unit,
     onSelectTemplate: (CollageTemplate) -> Unit,
     onSelectRatio: (CollageRatio) -> Unit,
     onOuterChange: (Float) -> Unit,
@@ -296,6 +362,119 @@ private fun EditorContent(
     onComingSoon: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val globalFilterEditing = state.editingAllPhotos && state.filterEditing
+    val globalAdjustEditing = state.editingAllPhotos && state.adjustEditing
+    val globalEditing = globalFilterEditing || globalAdjustEditing
+    val applyingGlobal = state.applyingFilter || state.applyingAdjust
+    var previewBitmaps by remember { mutableStateOf<List<Bitmap>?>(null) }
+    var thumbnails by remember { mutableStateOf<Map<PhotoFilter, Bitmap>>(emptyMap()) }
+    var adjustKind by remember { mutableStateOf(AdjustKind.BRIGHTNESS) }
+    var draggingAdjust by remember { mutableStateOf(false) }
+    val draggingAdjustNow = remember { booleanArrayOf(false) }
+    var liveAdjust by remember { mutableStateOf(state.pendingAdjust) }
+    val latestPreviewBitmaps = rememberUpdatedState(previewBitmaps)
+    val latestThumbnails = rememberUpdatedState(thumbnails)
+    val previewAdjust = if (draggingAdjust) liveAdjust else state.pendingAdjust
+
+    BackHandler(enabled = state.moreMenuOpen || globalEditing, onBack = onBack)
+
+    LaunchedEffect(state.pendingAdjust, globalAdjustEditing) {
+        if (!draggingAdjust) liveAdjust = state.pendingAdjust
+    }
+
+    LaunchedEffect(
+        globalEditing,
+        globalFilterEditing,
+        state.photos,
+        state.pendingFilter,
+        previewAdjust,
+        draggingAdjust,
+    ) {
+        if (!globalEditing || (globalAdjustEditing && draggingAdjust)) {
+            if (!globalEditing) {
+                latestPreviewBitmaps.value?.forEach { bitmap ->
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+                previewBitmaps = null
+            }
+            return@LaunchedEffect
+        }
+        val snapshot = state.photos
+        val generated = withContext(Dispatchers.Default) {
+            snapshot.map { photo ->
+                val filter = if (globalFilterEditing) state.pendingFilter else photo.filter
+                val adjust = if (globalFilterEditing) PhotoAdjust.NONE else previewAdjust
+                renderAdjustPreview(photo, adjust, maxSide = 720, filter = filter)
+            }
+        }
+        if (!isActive) {
+            generated.forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+            return@LaunchedEffect
+        }
+        val previous = previewBitmaps
+        previewBitmaps = generated
+        previous?.forEach { bitmap ->
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
+    LaunchedEffect(globalFilterEditing, state.photos.firstOrNull()?.bitmap) {
+        if (!globalFilterEditing) {
+            latestThumbnails.value.values.forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+            thumbnails = emptyMap()
+            return@LaunchedEffect
+        }
+        val source = state.photos.firstOrNull()?.bitmap ?: return@LaunchedEffect
+        val generated = withContext(Dispatchers.Default) {
+            PhotoFilter.strip.associateWith { filter ->
+                PhotoFilterEngine.thumbnail(source, filter, size = 120)
+            }
+        }
+        if (!isActive) {
+            generated.values.forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+            return@LaunchedEffect
+        }
+        val previous = thumbnails
+        thumbnails = generated
+        previous.values.forEach { bitmap ->
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            latestPreviewBitmaps.value?.forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+            latestThumbnails.value.values.forEach { bitmap ->
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        }
+    }
+
+    val previewPhotos = previewBitmaps?.takeIf { it.size == state.photos.size }?.let { bitmaps ->
+        state.photos.mapIndexed { index, photo ->
+            photo.copy(
+                bitmap = bitmaps[index],
+                filteredBitmap = null,
+                mosaicBitmap = null,
+            )
+        }
+    }
+    val previewState = if (globalEditing && previewPhotos != null) {
+        state.copy(photos = previewPhotos, selectedCell = null)
+    } else if (globalEditing) {
+        state.copy(selectedCell = null)
+    } else {
+        state
+    }
+
     Column(modifier = modifier.background(EditorBlack)) {
         Row(
             modifier = Modifier
@@ -304,18 +483,29 @@ private fun EditorContent(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EditorBackButton(onClick = onBack)
+            EditorBackButton(onClick = onBack, enabled = !applyingGlobal)
             Text(
-                text = stringResource(R.string.editor_title),
+                text = stringResource(
+                    when {
+                        globalFilterEditing -> R.string.photo_filter
+                        globalAdjustEditing -> R.string.adjust_title
+                        else -> R.string.editor_title
+                    },
+                ),
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onSave, enabled = state.canSave) {
+            TextButton(
+                onClick = onSave,
+                enabled = if (globalEditing) !applyingGlobal else state.canSave,
+            ) {
                 Text(
-                    text = stringResource(R.string.save_collage),
-                    color = if (state.canSave) EditorBlue else EditorMuted,
+                    text = stringResource(
+                        if (globalEditing) R.string.beautify_done else R.string.save_collage,
+                    ),
+                    color = if (globalEditing || state.canSave) EditorBlue else EditorMuted,
                     fontSize = 18.sp,
                 )
             }
@@ -342,16 +532,16 @@ private fun EditorContent(
                 contentAlignment = Alignment.Center,
             ) {
                 CollagePreview(
-                    state = state,
-                    onCellTapped = onCellTapped,
-                    onTransformSelected = onTransformSelected,
-                    onResizeStart = onResizeStart,
-                    onResizeCellEdge = onResizeCellEdge,
-                    onResizeEnd = onResizeEnd,
+                    state = previewState,
+                    onCellTapped = if (globalEditing) ({}) else onCellTapped,
+                    onTransformSelected = if (globalEditing) ({ _, _, _ -> }) else onTransformSelected,
+                    onResizeStart = if (globalEditing) ({}) else onResizeStart,
+                    onResizeCellEdge = if (globalEditing) ({ _, _, _, _ -> }) else onResizeCellEdge,
+                    onResizeEnd = if (globalEditing) ({}) else onResizeEnd,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (state.loading || state.saving) {
+            if (state.loading || state.saving || applyingGlobal) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -363,8 +553,30 @@ private fun EditorContent(
             }
         }
 
-        if (state.selectedCell != null) {
-            PhotoToolbar(
+        when {
+            globalFilterEditing -> FilterStrip(
+                thumbnails = thumbnails,
+                selected = state.pendingFilter,
+                enabled = !applyingGlobal,
+                onSelect = onPreviewFilter,
+            )
+            globalAdjustEditing -> AdjustControls(
+                adjust = liveAdjust,
+                selected = adjustKind,
+                dragging = draggingAdjust,
+                applying = applyingGlobal,
+                onSelected = { adjustKind = it },
+                onDragging = { dragging ->
+                    draggingAdjustNow[0] = dragging
+                    draggingAdjust = dragging
+                    if (!dragging) onPreviewAdjust(liveAdjust)
+                },
+                onAdjust = { next ->
+                    liveAdjust = next
+                    if (!draggingAdjustNow[0]) onPreviewAdjust(next)
+                },
+            )
+            state.selectedCell != null -> PhotoToolbar(
                 waitingForSwap = state.waitingForSwap,
                 onSwap = onSwap,
                 onFit = onFit,
@@ -376,19 +588,30 @@ private fun EditorContent(
                 onMosaic = onMosaic,
                 onComingSoon = onComingSoon,
             )
-        } else {
-            if (state.tool != null) {
-                ToolPanel(
-                    state = state,
-                    onSelectTemplate = onSelectTemplate,
-                    onSelectRatio = onSelectRatio,
-                    onOuterChange = onOuterChange,
-                    onInnerChange = onInnerChange,
-                    onCornerChange = onCornerChange,
-                    onBackgroundChange = onBackgroundChange,
+            else -> {
+                when {
+                    state.moreMenuOpen -> MoreToolsPanel(
+                        onFilter = onGlobalFilter,
+                        onAdjust = onGlobalAdjust,
+                        onAddPhoto = onAddPhoto,
+                    )
+                    state.tool != null -> ToolPanel(
+                        state = state,
+                        onSelectTemplate = onSelectTemplate,
+                        onSelectRatio = onSelectRatio,
+                        onOuterChange = onOuterChange,
+                        onInnerChange = onInnerChange,
+                        onCornerChange = onCornerChange,
+                        onBackgroundChange = onBackgroundChange,
+                    )
+                }
+                BottomTools(
+                    selected = if (state.moreMenuOpen) null else state.tool,
+                    moreOpen = state.moreMenuOpen,
+                    onSelect = onSelectTool,
+                    onToggleMore = onToggleMore,
                 )
             }
-            BottomTools(selected = state.tool, onSelect = onSelectTool)
         }
     }
 }
@@ -632,7 +855,9 @@ private fun BackgroundStrip(
 @Composable
 private fun BottomTools(
     selected: EditorTool?,
+    moreOpen: Boolean,
     onSelect: (EditorTool) -> Unit,
+    onToggleMore: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -667,6 +892,67 @@ private fun BottomTools(
             onClick = { onSelect(EditorTool.BACKGROUND) },
             iconRes = if (selected == EditorTool.BACKGROUND) R.mipmap.tool_background_selected else R.mipmap.tool_background,
         )
+        PhotoToolButton(
+            label = stringResource(R.string.tool_more),
+            active = moreOpen,
+            onClick = onToggleMore,
+            iconRes = if (moreOpen) R.mipmap.more_selected else R.mipmap.more,
+        )
+    }
+}
+
+@Composable
+private fun MoreToolsPanel(
+    onFilter: () -> Unit,
+    onAdjust: () -> Unit,
+    onAddPhoto: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(132.dp)
+            .background(Color(0xFF0A0A0A)),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MoreToolItem(
+            iconRes = R.mipmap.photo_filter,
+            label = stringResource(R.string.photo_filter),
+            onClick = onFilter,
+        )
+        MoreToolItem(
+            iconRes = R.mipmap.photo_adjust,
+            label = stringResource(R.string.photo_adjust),
+            onClick = onAdjust,
+        )
+        MoreToolItem(
+            iconRes = R.mipmap.add,
+            label = stringResource(R.string.more_image),
+            onClick = onAddPhoto,
+        )
+    }
+}
+
+@Composable
+private fun MoreToolItem(
+    iconRes: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            modifier = Modifier.size(32.dp),
+            colorFilter = ColorFilter.tint(Color.White),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(text = label, color = Color.White, fontSize = 14.sp)
     }
 }
 
