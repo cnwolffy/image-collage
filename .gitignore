@@ -10,9 +10,7 @@
 local.properties
 /docs/resources/*
 /tmp_photos/
-/docs
 .kotlin
-
 gradle
 gradlew
 gradlew.bat
