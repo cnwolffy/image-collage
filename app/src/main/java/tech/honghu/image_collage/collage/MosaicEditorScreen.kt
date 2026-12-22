@@ -72,6 +72,8 @@ fun MosaicEditorScreen(
     val source = photo.mosaicSource
     val imageWidth = source.width.toFloat().coerceAtLeast(1f)
     val imageHeight = source.height.toFloat().coerceAtLeast(1f)
+    val flipHorizontal = photo.flipHorizontal
+    val flipVertical = photo.flipVertical
     val density = LocalDensity.current.density
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     var userScale by remember(photo.bitmap) { mutableFloatStateOf(1f) }
@@ -246,7 +248,7 @@ fun MosaicEditorScreen(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(photo.bitmap, applying, viewSize) {
+                    .pointerInput(photo.bitmap, applying, viewSize, flipHorizontal, flipVertical) {
                         if (applying) return@pointerInput
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -258,7 +260,7 @@ fun MosaicEditorScreen(
                             var lastY = down.position.y
                             var lastSpan = 0f
                             var painting = true
-                            val startImage = CropGeometry.viewToImage(
+                            val startDisplay = CropGeometry.viewToImage(
                                 viewX = down.position.x,
                                 viewY = down.position.y,
                                 viewWidth = viewWidth,
@@ -268,6 +270,14 @@ fun MosaicEditorScreen(
                                 scale = scale,
                                 panX = latestPanX.value,
                                 panY = latestPanY.value,
+                            )
+                            val startImage = PhotoFlip.mapPoint(
+                                x = startDisplay.first,
+                                y = startDisplay.second,
+                                width = imageWidth,
+                                height = imageHeight,
+                                flipHorizontal = flipHorizontal,
+                                flipVertical = flipVertical,
                             )
                             val imageBrush = MosaicGeometry.brushViewWidth(
                                 size = MosaicBrushSize.strip[latestSizeIndex.value],
@@ -319,7 +329,7 @@ fun MosaicEditorScreen(
                                 cursor = point
                                 if (painting) {
                                     scale = fitted * latestUserScale.value
-                                    val imagePoint = CropGeometry.viewToImage(
+                                    val displayPoint = CropGeometry.viewToImage(
                                         viewX = point.x,
                                         viewY = point.y,
                                         viewWidth = viewWidth,
@@ -329,6 +339,14 @@ fun MosaicEditorScreen(
                                         scale = scale,
                                         panX = latestPanX.value,
                                         panY = latestPanY.value,
+                                    )
+                                    val imagePoint = PhotoFlip.mapPoint(
+                                        x = displayPoint.first,
+                                        y = displayPoint.second,
+                                        width = imageWidth,
+                                        height = imageHeight,
+                                        flipHorizontal = flipHorizontal,
+                                        flipVertical = flipVertical,
                                     )
                                     val stroke = currentStroke
                                     if (stroke != null) {
@@ -364,7 +382,13 @@ fun MosaicEditorScreen(
                 val originY = (size.height - imageHeight * scale) / 2f + panY
                 val previewScale = shown.width / imageWidth
                 val matrix = Matrix().apply {
-                    setScale(scale / previewScale, scale / previewScale)
+                    setScale(
+                        if (flipHorizontal) -1f else 1f,
+                        if (flipVertical) -1f else 1f,
+                        shown.width / 2f,
+                        shown.height / 2f,
+                    )
+                    postScale(scale / previewScale, scale / previewScale)
                     postTranslate(originX, originY)
                 }
                 val nativeCanvas = drawContext.canvas.nativeCanvas

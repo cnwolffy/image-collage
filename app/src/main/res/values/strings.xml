@@ -29,6 +29,8 @@
     <string name="photo_mosaic">马赛克</string>
     <string name="photo_delete">删除</string>
     <string name="photo_rotate">+90°</string>
+    <string name="photo_mirror">镜像</string>
+    <string name="photo_flip">翻转</string>
     <string name="coming_soon">这个功能还没做</string>
     <string name="beautify_title">美化</string>
     <string name="beautify_done">完成</string>

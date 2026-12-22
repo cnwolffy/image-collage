@@ -15,7 +15,14 @@ data class CollagePhoto(
     val userScale: Float = 1f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
+    val flipHorizontal: Boolean = false,
+    val flipVertical: Boolean = false,
 ) {
+    val flipScaleX: Float
+        get() = if (flipHorizontal) -1f else 1f
+
+    val flipScaleY: Float
+        get() = if (flipVertical) -1f else 1f
     val mosaicSource: Bitmap
         get() {
             val processed = filteredBitmap
@@ -58,6 +65,8 @@ data class CollagePhoto(
             userScale = 1f,
             offsetX = 0f,
             offsetY = 0f,
+            flipHorizontal = flipVertical,
+            flipVertical = flipHorizontal,
         ).rebuildLooks()
     }
 

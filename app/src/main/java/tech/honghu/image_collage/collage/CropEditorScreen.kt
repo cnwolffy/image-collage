@@ -77,6 +77,8 @@ fun CropEditorScreen(
     val image = photo.displayBitmap
     val imageWidth = image.width.toFloat().coerceAtLeast(1f)
     val imageHeight = image.height.toFloat().coerceAtLeast(1f)
+    val flipHorizontal = photo.flipHorizontal
+    val flipVertical = photo.flipVertical
     var aspect by remember(photo.bitmap) { mutableStateOf(CropAspectRatio.FREE) }
     var cropRect by remember(photo.bitmap) {
         mutableStateOf(CropGeometry.initialRect(imageWidth, imageHeight, CropAspectRatio.FREE))
@@ -114,16 +116,24 @@ fun CropEditorScreen(
         )
         val targetUserScale = (targetScale / fitted).coerceIn(MinUserScale, MaxUserScale)
         val currentUserScale = userScale
+        val displayCenter = PhotoFlip.mapPoint(
+            x = cropRect.centerX,
+            y = cropRect.centerY,
+            width = imageWidth,
+            height = imageHeight,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical,
+        )
         if (abs(targetUserScale - currentUserScale) / currentUserScale.coerceAtLeast(0.01f) <= 0.1f) {
-            panX = (imageWidth / 2f - cropRect.centerX) * fitted * currentUserScale
-            panY = (imageHeight / 2f - cropRect.centerY) * fitted * currentUserScale
+            panX = (imageWidth / 2f - displayCenter.first) * fitted * currentUserScale
+            panY = (imageHeight / 2f - displayCenter.second) * fitted * currentUserScale
             return
         }
         val startScale = currentUserScale
         val startPanX = panX
         val startPanY = panY
-        val endPanX = (imageWidth / 2f - cropRect.centerX) * fitted * targetUserScale
-        val endPanY = (imageHeight / 2f - cropRect.centerY) * fitted * targetUserScale
+        val endPanX = (imageWidth / 2f - displayCenter.first) * fitted * targetUserScale
+        val endPanY = (imageHeight / 2f - displayCenter.second) * fitted * targetUserScale
         scope.launch {
             val animation = Animatable(0f)
             animation.animateTo(1f, tween(FocusAnimationMs)) {
@@ -178,7 +188,7 @@ fun CropEditorScreen(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(photo.bitmap, applying) {
+                    .pointerInput(photo.bitmap, applying, flipHorizontal, flipVertical) {
                         if (applying) return@pointerInput
                         awaitEachGesture {
                                 val down = awaitFirstDown()
@@ -188,7 +198,7 @@ fun CropEditorScreen(
                                 var scale = fitted * latestUserScale.value
                                 var currentPanX = latestPanX.value
                                 var currentPanY = latestPanY.value
-                                val (imageX, imageY) = CropGeometry.viewToImage(
+                                val (displayX, displayY) = CropGeometry.viewToImage(
                                     viewX = down.position.x,
                                     viewY = down.position.y,
                                     viewWidth = viewWidth,
@@ -198,6 +208,14 @@ fun CropEditorScreen(
                                     scale = scale,
                                     panX = currentPanX,
                                     panY = currentPanY,
+                                )
+                                val (imageX, imageY) = PhotoFlip.mapPoint(
+                                    x = displayX,
+                                    y = displayY,
+                                    width = imageWidth,
+                                    height = imageHeight,
+                                    flipHorizontal = flipHorizontal,
+                                    flipVertical = flipVertical,
                                 )
                                 val tolerance = CropGeometry.HIT_TOLERANCE_PX / scale.coerceAtLeast(0.0001f)
                                 var handle = CropGeometry.hitTest(
@@ -254,8 +272,12 @@ fun CropEditorScreen(
                                     currentPanY = latestPanY.value
 
                                     if (handle != CropHandle.NONE) {
-                                        val dxImage = dxView / scale.coerceAtLeast(0.0001f)
-                                        val dyImage = dyView / scale.coerceAtLeast(0.0001f)
+                                        val (dxImage, dyImage) = PhotoFlip.mapDelta(
+                                            dx = dxView / scale.coerceAtLeast(0.0001f),
+                                            dy = dyView / scale.coerceAtLeast(0.0001f),
+                                            flipHorizontal = flipHorizontal,
+                                            flipVertical = flipVertical,
+                                        )
                                         cropRect = if (handle == CropHandle.MOVE) {
                                             CropGeometry.move(
                                                 rect = cropRect,
@@ -284,6 +306,8 @@ fun CropEditorScreen(
                                             scale = scale,
                                             panX = currentPanX,
                                             panY = currentPanY,
+                                            flipHorizontal = flipHorizontal,
+                                            flipVertical = flipVertical,
                                         )
                                         var nextPanX = currentPanX
                                         var nextPanY = currentPanY
@@ -309,7 +333,13 @@ fun CropEditorScreen(
                 val originX = (size.width - imageWidth * scale) / 2f + panX
                 val originY = (size.height - imageHeight * scale) / 2f + panY
                 val matrix = Matrix().apply {
-                    setScale(scale, scale)
+                    setScale(
+                        if (flipHorizontal) -1f else 1f,
+                        if (flipVertical) -1f else 1f,
+                        imageWidth / 2f,
+                        imageHeight / 2f,
+                    )
+                    postScale(scale, scale)
                     postTranslate(originX, originY)
                 }
                 val nativeCanvas = drawContext.canvas.nativeCanvas
@@ -327,6 +357,8 @@ fun CropEditorScreen(
                     scale = scale,
                     panX = panX,
                     panY = panY,
+                    flipHorizontal = flipHorizontal,
+                    flipVertical = flipVertical,
                 )
                 val dimPath = Path().apply {
                     fillType = PathFillType.EvenOdd
@@ -403,10 +435,19 @@ private fun cropScreenRect(
     scale: Float,
     panX: Float,
     panY: Float,
+    flipHorizontal: Boolean,
+    flipVertical: Boolean,
 ): Rect {
+    val displayRect = PhotoFlip.mapRect(
+        rect = rect,
+        width = imageWidth,
+        height = imageHeight,
+        flipHorizontal = flipHorizontal,
+        flipVertical = flipVertical,
+    )
     val topLeft = CropGeometry.imageToView(
-        imageX = rect.left,
-        imageY = rect.top,
+        imageX = displayRect.left,
+        imageY = displayRect.top,
         viewWidth = viewWidth,
         viewHeight = viewHeight,
         imageWidth = imageWidth,
@@ -416,8 +457,8 @@ private fun cropScreenRect(
         panY = panY,
     )
     val bottomRight = CropGeometry.imageToView(
-        imageX = rect.right,
-        imageY = rect.bottom,
+        imageX = displayRect.right,
+        imageY = displayRect.bottom,
         viewWidth = viewWidth,
         viewHeight = viewHeight,
         imageWidth = imageWidth,

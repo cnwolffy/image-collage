@@ -281,6 +281,14 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         updateSelected { it.copy(fitInside = !it.fitInside, userScale = 1f, offsetX = 0f, offsetY = 0f) }
     }
 
+    fun toggleMirror() {
+        updateSelected { it.copy(flipHorizontal = !it.flipHorizontal) }
+    }
+
+    fun toggleFlip() {
+        updateSelected { it.copy(flipVertical = !it.flipVertical) }
+    }
+
     fun openFilterEditor() {
         val state = _uiState.value
         val index = state.selectedCell ?: return

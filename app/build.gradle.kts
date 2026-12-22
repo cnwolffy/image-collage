@@ -13,8 +13,8 @@ android {
         applicationId = "tech.honghu.image_collage"
         minSdk = 24
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.8"
+        versionCode = 11
+        versionName = "1.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

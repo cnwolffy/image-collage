@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -280,6 +281,8 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onSwap = { viewModel.startSwap(swapHint) },
                 onFit = viewModel::toggleFitInside,
                 onRotate = viewModel::rotateSelected,
+                onMirror = viewModel::toggleMirror,
+                onFlip = viewModel::toggleFlip,
                 onDelete = { viewModel.deleteSelected(needMoreMessage) },
                 onCrop = viewModel::openCropEditor,
                 onFilter = viewModel::openFilterEditor,
@@ -354,6 +357,8 @@ private fun EditorContent(
     onSwap: () -> Unit,
     onFit: () -> Unit,
     onRotate: () -> Unit,
+    onMirror: () -> Unit,
+    onFlip: () -> Unit,
     onDelete: () -> Unit,
     onCrop: () -> Unit,
     onFilter: () -> Unit,
@@ -578,9 +583,13 @@ private fun EditorContent(
             )
             state.selectedCell != null -> PhotoToolbar(
                 waitingForSwap = state.waitingForSwap,
+                mirrored = state.photos.getOrNull(state.selectedCell)?.flipHorizontal == true,
+                flipped = state.photos.getOrNull(state.selectedCell)?.flipVertical == true,
                 onSwap = onSwap,
                 onFit = onFit,
                 onRotate = onRotate,
+                onMirror = onMirror,
+                onFlip = onFlip,
                 onDelete = onDelete,
                 onCrop = onCrop,
                 onFilter = onFilter,
@@ -959,9 +968,13 @@ private fun MoreToolItem(
 @Composable
 private fun PhotoToolbar(
     waitingForSwap: Boolean,
+    mirrored: Boolean,
+    flipped: Boolean,
     onSwap: () -> Unit,
     onFit: () -> Unit,
     onRotate: () -> Unit,
+    onMirror: () -> Unit,
+    onFlip: () -> Unit,
     onDelete: () -> Unit,
     onCrop: () -> Unit,
     onFilter: () -> Unit,
@@ -1022,6 +1035,19 @@ private fun PhotoToolbar(
             onRotate,
             R.mipmap.photo_rotate
         )
+        PhotoToolButton(
+            label = stringResource(R.string.photo_mirror),
+            active = mirrored,
+            onClick = onMirror,
+            iconRes = R.mipmap.flip,
+        )
+        PhotoToolButton(
+            label = stringResource(R.string.photo_flip),
+            active = flipped,
+            onClick = onFlip,
+            iconRes = R.mipmap.flip,
+            iconRotation = 90f,
+        )
     }
 }
 
@@ -1044,13 +1070,16 @@ private fun PhotoToolButton(
     active: Boolean,
     onClick: () -> Unit,
     iconRes: Int,
+    iconRotation: Float = 0f,
 ) {
     val color = if (active) EditorBlue else Color.White
     PhotoToolButtonLayout(label = label, color = color, onClick = onClick) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = label,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier
+                .size(28.dp)
+                .graphicsLayer { rotationZ = iconRotation },
             colorFilter = ColorFilter.tint(color),
         )
     }

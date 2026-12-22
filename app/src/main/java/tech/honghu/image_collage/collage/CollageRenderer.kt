@@ -80,7 +80,13 @@ object CollageRenderer {
         val left = dest.centerX() - drawWidth / 2f + photo.offsetX
         val top = dest.centerY() - drawHeight / 2f + photo.offsetY
         val matrix = Matrix().apply {
-            setScale(scale, scale)
+            setScale(
+                photo.flipScaleX,
+                photo.flipScaleY,
+                bitmap.width / 2f,
+                bitmap.height / 2f,
+            )
+            postScale(scale, scale)
             postTranslate(left, top)
         }
         canvas.drawBitmap(bitmap, matrix, paint)
