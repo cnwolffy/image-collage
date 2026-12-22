@@ -263,6 +263,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     when {
                         state.editingAllPhotos && state.filterEditing -> viewModel.cancelFilterEditor()
                         state.editingAllPhotos && state.adjustEditing -> viewModel.cancelAdjustEditor()
+                        state.doodleEditing -> viewModel.cancelDoodleEditor()
                         state.textToolbarOpen -> viewModel.closeTextToolbar()
                         state.moreMenuOpen -> viewModel.dismissMoreMenu()
                         else -> viewModel.clearCollage()
@@ -281,6 +282,18 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onGlobalAdjust = viewModel::openGlobalAdjustEditor,
                 onAddPhoto = { launchAddPhotos() },
                 onAddText = viewModel::addText,
+                onDoodle = viewModel::openDoodleEditor,
+                onDoodleCancel = viewModel::cancelDoodleEditor,
+                onDoodleConfirm = viewModel::confirmDoodleEditor,
+                onDoodleTool = viewModel::setDoodleTool,
+                onDoodleColor = viewModel::setDoodleColor,
+                onDoodleSize = viewModel::setDoodleSize,
+                onDoodleStart = viewModel::startDoodleStroke,
+                onDoodleMove = viewModel::appendDoodlePoint,
+                onDoodleEnd = viewModel::endDoodleStroke,
+                onDoodleUndo = viewModel::undoDoodle,
+                onDoodleRedo = viewModel::redoDoodle,
+                onDoodleClear = viewModel::clearDoodles,
                 onTextEdit = viewModel::openTextInput,
                 onTextPanel = viewModel::setTextPanel,
                 onTextDone = viewModel::closeTextToolbar,
@@ -418,6 +431,18 @@ private fun EditorContent(
     onGlobalAdjust: () -> Unit,
     onAddPhoto: () -> Unit,
     onAddText: () -> Unit,
+    onDoodle: () -> Unit,
+    onDoodleCancel: () -> Unit,
+    onDoodleConfirm: () -> Unit,
+    onDoodleTool: (DoodleTool) -> Unit,
+    onDoodleColor: (Int) -> Unit,
+    onDoodleSize: (Int) -> Unit,
+    onDoodleStart: (Float, Float) -> Unit,
+    onDoodleMove: (Float, Float) -> Unit,
+    onDoodleEnd: () -> Unit,
+    onDoodleUndo: () -> Unit,
+    onDoodleRedo: () -> Unit,
+    onDoodleClear: () -> Unit,
     onTextEdit: () -> Unit,
     onTextPanel: (TextPanel) -> Unit,
     onTextDone: () -> Unit,
@@ -478,7 +503,10 @@ private fun EditorContent(
     val latestThumbnails = rememberUpdatedState(thumbnails)
     val previewAdjust = if (draggingAdjust) liveAdjust else state.pendingAdjust
 
-    BackHandler(enabled = state.moreMenuOpen || globalEditing || state.textToolbarOpen, onBack = onBack)
+    BackHandler(
+        enabled = state.moreMenuOpen || globalEditing || state.textToolbarOpen || state.doodleEditing,
+        onBack = onBack,
+    )
 
     LaunchedEffect(state.pendingAdjust, globalAdjustEditing) {
         if (!draggingAdjust) liveAdjust = state.pendingAdjust
@@ -585,10 +613,23 @@ private fun EditorContent(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            EditorBackButton(onClick = onBack, enabled = !applyingGlobal)
+            if (state.doodleEditing) {
+                Image(
+                    painter = painterResource(R.mipmap.cancel),
+                    contentDescription = stringResource(R.string.text_delete_cancel),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = onDoodleCancel)
+                        .padding(12.dp),
+                    colorFilter = ColorFilter.tint(Color.White),
+                )
+            } else {
+                EditorBackButton(onClick = onBack, enabled = !applyingGlobal)
+            }
             Text(
                 text = stringResource(
                     when {
+                        state.doodleEditing -> R.string.more_doodle
                         globalFilterEditing -> R.string.photo_filter
                         globalAdjustEditing -> R.string.adjust_title
                         else -> R.string.editor_title
@@ -599,17 +640,29 @@ private fun EditorContent(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(
-                onClick = onSave,
-                enabled = if (globalEditing) !applyingGlobal else state.canSave,
-            ) {
-                Text(
-                    text = stringResource(
-                        if (globalEditing) R.string.beautify_done else R.string.save_collage,
-                    ),
-                    color = if (globalEditing || state.canSave) EditorBlue else EditorMuted,
-                    fontSize = 18.sp,
+            if (state.doodleEditing) {
+                Image(
+                    painter = painterResource(R.mipmap.confirm),
+                    contentDescription = stringResource(R.string.beautify_done),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = onDoodleConfirm)
+                        .padding(12.dp),
+                    colorFilter = ColorFilter.tint(Color.White),
                 )
+            } else {
+                TextButton(
+                    onClick = onSave,
+                    enabled = if (globalEditing) !applyingGlobal else state.canSave,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (globalEditing) R.string.beautify_done else R.string.save_collage,
+                        ),
+                        color = if (globalEditing || state.canSave) EditorBlue else EditorMuted,
+                        fontSize = 18.sp,
+                    )
+                }
             }
         }
 
@@ -619,7 +672,7 @@ private fun EditorContent(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .clickable(
-                    enabled = !globalEditing && (
+                    enabled = !globalEditing && !state.doodleEditing && (
                         state.selectedCell != null ||
                             state.selectedTextId != null ||
                             state.tool != null ||
@@ -644,16 +697,19 @@ private fun EditorContent(
             ) {
                 CollagePreview(
                     state = previewState,
-                    onCellTapped = if (globalEditing) ({}) else onCellTapped,
-                    onClearSelection = if (globalEditing) ({}) else onClearSelection,
-                    onTransformSelected = if (globalEditing) ({ _, _, _ -> }) else onTransformSelected,
-                    onResizeStart = if (globalEditing) ({}) else onResizeStart,
-                    onResizeCellEdge = if (globalEditing) ({ _, _, _, _ -> }) else onResizeCellEdge,
-                    onResizeEnd = if (globalEditing) ({}) else onResizeEnd,
-                    onTextSelected = if (globalEditing) ({}) else onTextSelected,
-                    onTextDeselected = if (globalEditing) ({}) else onTextDeselected,
-                    onTextTransform = if (globalEditing) ({ _, _, _, _ -> }) else onTextTransform,
-                    onTextDelete = if (globalEditing) ({}) else onTextDelete,
+                    onCellTapped = if (globalEditing || state.doodleEditing) ({}) else onCellTapped,
+                    onClearSelection = if (globalEditing || state.doodleEditing) ({}) else onClearSelection,
+                    onTransformSelected = if (globalEditing || state.doodleEditing) ({ _, _, _ -> }) else onTransformSelected,
+                    onResizeStart = if (globalEditing || state.doodleEditing) ({}) else onResizeStart,
+                    onResizeCellEdge = if (globalEditing || state.doodleEditing) ({ _, _, _, _ -> }) else onResizeCellEdge,
+                    onResizeEnd = if (globalEditing || state.doodleEditing) ({}) else onResizeEnd,
+                    onTextSelected = if (globalEditing || state.doodleEditing) ({}) else onTextSelected,
+                    onTextDeselected = if (globalEditing || state.doodleEditing) ({}) else onTextDeselected,
+                    onTextTransform = if (globalEditing || state.doodleEditing) ({ _, _, _, _ -> }) else onTextTransform,
+                    onTextDelete = if (globalEditing || state.doodleEditing) ({}) else onTextDelete,
+                    onDoodleStart = onDoodleStart,
+                    onDoodleMove = onDoodleMove,
+                    onDoodleEnd = onDoodleEnd,
                     onPreviewSize = onPreviewSize,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -692,6 +748,20 @@ private fun EditorContent(
                     liveAdjust = next
                     if (!draggingAdjustNow[0]) onPreviewAdjust(next)
                 },
+            )
+            state.doodleEditing -> DoodleToolbar(
+                tool = state.doodleTool,
+                color = state.doodleColor,
+                sizeIndex = state.doodleSizeIndex,
+                canUndo = state.doodleDraft.isNotEmpty() || state.doodleClearBackup != null,
+                canRedo = state.doodleRedo.isNotEmpty(),
+                canClear = state.doodleDraft.isNotEmpty(),
+                onTool = onDoodleTool,
+                onColor = onDoodleColor,
+                onSize = onDoodleSize,
+                onUndo = onDoodleUndo,
+                onRedo = onDoodleRedo,
+                onClear = onDoodleClear,
             )
             state.textToolbarOpen && state.texts.any { it.id == state.selectedTextId } -> {
                 val selectedText = state.texts.first { it.id == state.selectedTextId }
@@ -748,6 +818,7 @@ private fun EditorContent(
                         onFilter = onGlobalFilter,
                         onAdjust = onGlobalAdjust,
                         onAddText = onAddText,
+                        onDoodle = onDoodle,
                         onAddPhoto = onAddPhoto,
                     )
                     state.tool != null -> ToolPanel(
@@ -1067,6 +1138,7 @@ private fun MoreToolsPanel(
     onFilter: () -> Unit,
     onAdjust: () -> Unit,
     onAddText: () -> Unit,
+    onDoodle: () -> Unit,
     onAddPhoto: () -> Unit,
 ) {
     Row(
@@ -1091,6 +1163,11 @@ private fun MoreToolsPanel(
             iconRes = R.mipmap.text,
             label = stringResource(R.string.more_text),
             onClick = onAddText,
+        )
+        MoreToolItem(
+            iconRes = R.mipmap.doodle,
+            label = stringResource(R.string.more_doodle),
+            onClick = onDoodle,
         )
         MoreToolItem(
             iconRes = R.mipmap.add,
@@ -1275,6 +1352,9 @@ private fun CollagePreview(
     onTextDeselected: () -> Unit,
     onTextTransform: (Float, Float, Float, Float) -> Unit,
     onTextDelete: () -> Unit,
+    onDoodleStart: (Float, Float) -> Unit,
+    onDoodleMove: (Float, Float) -> Unit,
+    onDoodleEnd: () -> Unit,
     onPreviewSize: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1293,6 +1373,9 @@ private fun CollagePreview(
     val currentOnTextDeselected = rememberUpdatedState(onTextDeselected)
     val currentOnTextTransform = rememberUpdatedState(onTextTransform)
     val currentOnTextDelete = rememberUpdatedState(onTextDelete)
+    val currentOnDoodleStart = rememberUpdatedState(onDoodleStart)
+    val currentOnDoodleMove = rememberUpdatedState(onDoodleMove)
+    val currentOnDoodleEnd = rememberUpdatedState(onDoodleEnd)
     val currentOnPreviewSize = rememberUpdatedState(onPreviewSize)
     Canvas(
         modifier = modifier
@@ -1308,6 +1391,7 @@ private fun CollagePreview(
                     },
                     onTap = { offset ->
                         val snapshot = currentState.value
+                        if (snapshot.doodleEditing) return@detectTapGestures
                         val canvasWidth = size.width.toFloat()
                         val canvasHeight = size.height.toFloat()
                         val selectedText = snapshot.texts.firstOrNull { it.id == snapshot.selectedTextId }
@@ -1359,6 +1443,7 @@ private fun CollagePreview(
             .pointerInput(Unit) {
                 detectTransformGestures { _, pan, zoom, rotation ->
                     val snapshot = currentState.value
+                    if (snapshot.doodleEditing) return@detectTransformGestures
                     if (snapshot.selectedTextId != null) {
                         currentOnTextTransform.value(pan.x, pan.y, zoom, rotation)
                     } else if (snapshot.selectedCell != null && !snapshot.waitingForSwap) {
@@ -1450,6 +1535,27 @@ private fun CollagePreview(
                         currentOnResizeEnd.value()
                     }
                 }
+            }
+            .pointerInput(state.doodleEditing) {
+                if (!state.doodleEditing) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val width = size.width.toFloat().coerceAtLeast(1f)
+                    val height = size.height.toFloat().coerceAtLeast(1f)
+                    currentOnDoodleStart.value(down.position.x / width, down.position.y / height)
+                    down.consume()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (change.changedToUp() || !change.pressed) {
+                            currentOnDoodleEnd.value()
+                            change.consume()
+                            break
+                        }
+                        currentOnDoodleMove.value(change.position.x / width, change.position.y / height)
+                        change.consume()
+                    }
+                }
             },
     ) {
         drawRect(state.background)
@@ -1537,6 +1643,20 @@ private fun CollagePreview(
                     scaledDensity = scaledDensity,
                 )
             }
+        }
+        val doodleStrokes = if (state.doodleEditing) {
+            state.doodleDraft + listOfNotNull(state.doodleLive)
+        } else {
+            state.doodles
+        }
+        drawContext.canvas.nativeCanvas.let { native ->
+            DoodleRenderer.draw(
+                canvas = native,
+                strokes = doodleStrokes,
+                canvasWidth = size.width,
+                canvasHeight = size.height,
+                density = density.density,
+            )
         }
         val selectedText = state.texts.firstOrNull { it.id == state.selectedTextId }
         if (selectedText != null) {

@@ -35,9 +35,11 @@ object CollageRenderer {
         backgroundColor: Int,
         cells: List<NormCell> = template.cells,
         texts: List<CollageText> = emptyList(),
+        doodles: List<DoodleStroke> = emptyList(),
         density: Float = 1f,
         scaledDensity: Float = 1f,
         previewWidth: Float = 0f,
+        previewHeight: Float = 0f,
     ): Bitmap {
         val (width, height) = outputSize(ratio)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -80,6 +82,14 @@ object CollageRenderer {
                 layoutScale = layoutScale,
             )
         }
+        val doodleDensity = if (previewWidth > 1f) density * (width / previewWidth) else density
+        DoodleRenderer.draw(
+            canvas = canvas,
+            strokes = doodles,
+            canvasWidth = width.toFloat(),
+            canvasHeight = height.toFloat(),
+            density = doodleDensity,
+        )
         return output
     }
 

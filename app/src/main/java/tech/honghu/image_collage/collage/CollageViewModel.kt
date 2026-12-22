@@ -61,6 +61,15 @@ data class CollageUiState(
     val pendingDeleteText: Boolean = false,
     val previewWidth: Float = 0f,
     val previewHeight: Float = 0f,
+    val doodles: List<DoodleStroke> = emptyList(),
+    val doodleEditing: Boolean = false,
+    val doodleDraft: List<DoodleStroke> = emptyList(),
+    val doodleRedo: List<DoodleStroke> = emptyList(),
+    val doodleClearBackup: List<DoodleStroke>? = null,
+    val doodleLive: DoodleStroke? = null,
+    val doodleTool: DoodleTool = DoodleTool.BRUSH,
+    val doodleColor: Int = DoodleGeometry.DEFAULT_COLOR,
+    val doodleSizeIndex: Int = DoodleGeometry.DEFAULT_SIZE_INDEX,
     val message: String? = null,
 ) {
     val remainingSlots: Int
@@ -77,13 +86,15 @@ data class CollageUiState(
             !cropEditing &&
             !mosaicEditing &&
             !adjustEditing &&
-            !textInputOpen
+            !textInputOpen &&
+            !doodleEditing
 }
 
 class CollageViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(CollageUiState())
     val uiState: StateFlow<CollageUiState> = _uiState.asStateFlow()
     private var resizeStartCells: List<NormCell>? = null
+    private var doodleBackup: List<DoodleStroke> = emptyList()
     private var nextTextId = 1L
     private var textInputBackup: CollageText? = null
     private var textInputIsNew = false
@@ -133,6 +144,12 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     textInputOpen = false,
                     textToolbarOpen = false,
                     textPanel = null,
+                    doodles = emptyList(),
+                    doodleEditing = false,
+                    doodleDraft = emptyList(),
+                    doodleRedo = emptyList(),
+                    doodleClearBackup = null,
+                    doodleLive = null,
                     editingAllPhotos = false,
                     globalFilter = PhotoFilter.NONE,
                     globalAdjust = PhotoAdjust.NONE,
@@ -856,9 +873,11 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                         backgroundColor = state.background.toArgb(),
                         cells = state.cells,
                         texts = state.texts,
+                        doodles = state.doodles,
                         density = getApplication<Application>().resources.displayMetrics.density,
                         scaledDensity = scaledDisplayDensity(),
                         previewWidth = state.previewWidth,
+                        previewHeight = state.previewHeight,
                     )
                     try {
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -1079,6 +1098,171 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                 textToolbarOpen = false,
                 textPanel = null,
                 pendingDeleteText = false,
+            )
+        }
+    }
+
+    fun openDoodleEditor() {
+        val state = _uiState.value
+        if (state.photos.isEmpty()) return
+        doodleBackup = state.doodles
+        _uiState.update {
+            it.copy(
+                doodleEditing = true,
+                doodleDraft = state.doodles,
+                doodleRedo = emptyList(),
+                doodleClearBackup = null,
+                doodleLive = null,
+                doodleTool = DoodleTool.BRUSH,
+                doodleColor = DoodleGeometry.DEFAULT_COLOR,
+                doodleSizeIndex = DoodleGeometry.DEFAULT_SIZE_INDEX,
+                moreMenuOpen = false,
+                selectedCell = null,
+                selectedTextId = null,
+                textToolbarOpen = false,
+                textPanel = null,
+                waitingForSwap = false,
+                tool = null,
+            )
+        }
+    }
+
+    fun cancelDoodleEditor() {
+        if (!_uiState.value.doodleEditing) return
+        _uiState.update {
+            it.copy(
+                doodles = doodleBackup,
+                doodleEditing = false,
+                doodleDraft = emptyList(),
+                doodleRedo = emptyList(),
+                doodleClearBackup = null,
+                doodleLive = null,
+            )
+        }
+    }
+
+    fun confirmDoodleEditor() {
+        val state = _uiState.value
+        if (!state.doodleEditing) return
+        val committed = state.doodleDraft + listOfNotNull(state.doodleLive)
+        _uiState.update {
+            it.copy(
+                doodles = committed,
+                doodleEditing = false,
+                doodleDraft = emptyList(),
+                doodleRedo = emptyList(),
+                doodleClearBackup = null,
+                doodleLive = null,
+                doodleTool = DoodleTool.BRUSH,
+                doodleColor = DoodleGeometry.DEFAULT_COLOR,
+                doodleSizeIndex = DoodleGeometry.DEFAULT_SIZE_INDEX,
+            )
+        }
+    }
+
+    fun setDoodleTool(tool: DoodleTool) {
+        if (!_uiState.value.doodleEditing) return
+        _uiState.update {
+            it.copy(
+                doodleTool = tool,
+                doodleSizeIndex = DoodleGeometry.sizeIndexForTool(tool, it.doodleSizeIndex),
+            )
+        }
+    }
+
+    fun setDoodleColor(color: Int) {
+        if (!_uiState.value.doodleEditing) return
+        _uiState.update { it.copy(doodleColor = color, doodleTool = DoodleTool.BRUSH) }
+    }
+
+    fun setDoodleSize(index: Int) {
+        if (!_uiState.value.doodleEditing) return
+        val tool = _uiState.value.doodleTool
+        if (index !in DoodleGeometry.visibleSizeIndices(tool)) return
+        _uiState.update { it.copy(doodleSizeIndex = index) }
+    }
+
+    fun startDoodleStroke(x: Float, y: Float) {
+        val state = _uiState.value
+        if (!state.doodleEditing) return
+        val color = if (state.doodleTool == DoodleTool.ERASER) 0 else state.doodleColor
+        _uiState.update {
+            it.copy(
+                doodleLive = DoodleStroke(
+                    points = listOf(DoodlePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))),
+                    color = color,
+                    widthDp = DoodleGeometry.widthDp(state.doodleSizeIndex),
+                ),
+                doodleRedo = emptyList(),
+                doodleClearBackup = null,
+            )
+        }
+    }
+
+    fun appendDoodlePoint(x: Float, y: Float) {
+        val live = _uiState.value.doodleLive ?: return
+        val point = DoodlePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+        val last = live.points.last()
+        if (last.x == point.x && last.y == point.y) return
+        _uiState.update { it.copy(doodleLive = live.copy(points = live.points + point)) }
+    }
+
+    fun endDoodleStroke() {
+        val state = _uiState.value
+        val live = state.doodleLive ?: return
+        _uiState.update {
+            it.copy(
+                doodleDraft = state.doodleDraft + live,
+                doodleLive = null,
+            )
+        }
+    }
+
+    fun undoDoodle() {
+        val state = _uiState.value
+        if (!state.doodleEditing) return
+        val backup = state.doodleClearBackup
+        if (state.doodleDraft.isEmpty() && backup != null) {
+            _uiState.update {
+                it.copy(
+                    doodleDraft = backup,
+                    doodleClearBackup = null,
+                    doodleLive = null,
+                )
+            }
+            return
+        }
+        if (state.doodleDraft.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                doodleRedo = state.doodleRedo + state.doodleDraft.last(),
+                doodleDraft = state.doodleDraft.dropLast(1),
+                doodleLive = null,
+            )
+        }
+    }
+
+    fun redoDoodle() {
+        val state = _uiState.value
+        if (!state.doodleEditing || state.doodleRedo.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                doodleDraft = state.doodleDraft + state.doodleRedo.last(),
+                doodleRedo = state.doodleRedo.dropLast(1),
+                doodleLive = null,
+            )
+        }
+    }
+
+    fun clearDoodles() {
+        val state = _uiState.value
+        if (!state.doodleEditing || state.doodleDraft.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                doodleClearBackup = state.doodleDraft,
+                doodleDraft = emptyList(),
+                doodleRedo = emptyList(),
+                doodleLive = null,
             )
         }
     }
