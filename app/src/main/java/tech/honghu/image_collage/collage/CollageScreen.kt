@@ -147,10 +147,43 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         containerColor = EditorBlack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
+        val selectedPhoto = state.selectedCell?.let { state.photos.getOrNull(it) }
         if (state.photos.isEmpty()) {
             EmptyState(
                 loading = state.loading,
                 onPick = { launchPicker() },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else if (state.cropEditing && selectedPhoto != null) {
+            CropEditorScreen(
+                photo = selectedPhoto,
+                applying = state.applyingCrop,
+                onCancel = viewModel::cancelCropEditor,
+                onConfirm = viewModel::confirmCropEditor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else if (state.mosaicEditing && selectedPhoto != null) {
+            MosaicEditorScreen(
+                photo = selectedPhoto,
+                applying = state.applyingMosaic,
+                onCancel = viewModel::cancelMosaicEditor,
+                onConfirm = viewModel::confirmMosaicEditor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else if (state.filterEditing && selectedPhoto != null) {
+            FilterEditorScreen(
+                photo = selectedPhoto,
+                selected = state.pendingFilter,
+                applying = state.applyingFilter,
+                onSelect = viewModel::previewFilter,
+                onCancel = viewModel::cancelFilterEditor,
+                onConfirm = viewModel::confirmFilterEditor,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -176,6 +209,9 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onFit = viewModel::toggleFitInside,
                 onRotate = viewModel::rotateSelected,
                 onDelete = { viewModel.deleteSelected(needMoreMessage) },
+                onCrop = viewModel::openCropEditor,
+                onFilter = viewModel::openFilterEditor,
+                onMosaic = viewModel::openMosaicEditor,
                 onComingSoon = { viewModel.showMessage(comingSoon) },
                 modifier = Modifier
                     .fillMaxSize()
@@ -240,6 +276,9 @@ private fun EditorContent(
     onFit: () -> Unit,
     onRotate: () -> Unit,
     onDelete: () -> Unit,
+    onCrop: () -> Unit,
+    onFilter: () -> Unit,
+    onMosaic: () -> Unit,
     onComingSoon: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -319,6 +358,9 @@ private fun EditorContent(
                 onFit = onFit,
                 onRotate = onRotate,
                 onDelete = onDelete,
+                onCrop = onCrop,
+                onFilter = onFilter,
+                onMosaic = onMosaic,
                 onComingSoon = onComingSoon,
             )
         } else {
@@ -619,6 +661,9 @@ private fun PhotoToolbar(
     onFit: () -> Unit,
     onRotate: () -> Unit,
     onDelete: () -> Unit,
+    onCrop: () -> Unit,
+    onFilter: () -> Unit,
+    onMosaic: () -> Unit,
     onComingSoon: () -> Unit,
 ) {
     Row(
@@ -641,13 +686,13 @@ private fun PhotoToolbar(
         PhotoToolButton(
             stringResource(R.string.photo_crop),
             false,
-            onComingSoon,
+            onCrop,
             R.mipmap.photo_crop,
         )
         PhotoToolButton(
             stringResource(R.string.photo_filter),
             false,
-            onComingSoon,
+            onFilter,
             R.mipmap.photo_filter
         )
         PhotoToolButton(
@@ -659,7 +704,7 @@ private fun PhotoToolbar(
         PhotoToolButton(
             stringResource(R.string.photo_mosaic),
             false,
-            onComingSoon,
+            onMosaic,
             R.mipmap.photo_mosaic
         )
         PhotoToolButton(

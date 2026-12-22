@@ -68,7 +68,7 @@ object CollageRenderer {
     }
 
     fun drawPhoto(canvas: Canvas, photo: CollagePhoto, dest: RectF, paint: Paint) {
-        val bitmap = photo.bitmap
+        val bitmap = photo.displayBitmap
         val baseScale = if (photo.fitInside) {
             min(dest.width() / bitmap.width, dest.height() / bitmap.height)
         } else {

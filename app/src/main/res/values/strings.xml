@@ -27,4 +27,13 @@
     <string name="photo_delete">删除</string>
     <string name="photo_rotate">+90°</string>
     <string name="coming_soon">这个功能还没做</string>
+    <string name="beautify_title">美化</string>
+    <string name="beautify_done">完成</string>
+    <string name="crop_title">裁切</string>
+    <string name="mosaic_title">马赛克</string>
+    <string name="mosaic_brush">画笔</string>
+    <string name="mosaic_eraser">橡皮</string>
+    <string name="mosaic_undo">撤销</string>
+    <string name="mosaic_redo">重做</string>
+    <string name="mosaic_clear">清空</string>
 </resources>

@@ -38,10 +38,22 @@ data class CollageUiState(
     val waitingForSwap: Boolean = false,
     val loading: Boolean = false,
     val saving: Boolean = false,
+    val filterEditing: Boolean = false,
+    val pendingFilter: PhotoFilter = PhotoFilter.NONE,
+    val applyingFilter: Boolean = false,
+    val cropEditing: Boolean = false,
+    val applyingCrop: Boolean = false,
+    val mosaicEditing: Boolean = false,
+    val applyingMosaic: Boolean = false,
     val message: String? = null,
 ) {
     val canSave: Boolean
-        get() = photos.size >= template.slotCount && !loading && !saving
+        get() = photos.size >= template.slotCount &&
+            !loading &&
+            !saving &&
+            !filterEditing &&
+            !cropEditing &&
+            !mosaicEditing
 }
 
 class CollageViewModel(application: Application) : AndroidViewModel(application) {
@@ -87,6 +99,13 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                     selectedCell = null,
                     waitingForSwap = false,
                     loading = false,
+                    filterEditing = false,
+                    applyingFilter = false,
+                    pendingFilter = PhotoFilter.NONE,
+                    cropEditing = false,
+                    applyingCrop = false,
+                    mosaicEditing = false,
+                    applyingMosaic = false,
                     message = if (loaded.size < uris.size) loadFailedMessage else null,
                 )
             }
@@ -171,6 +190,164 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         updateSelected { it.copy(fitInside = !it.fitInside, userScale = 1f, offsetX = 0f, offsetY = 0f) }
     }
 
+    fun openFilterEditor() {
+        val state = _uiState.value
+        val index = state.selectedCell ?: return
+        val photo = state.photos.getOrNull(index) ?: return
+        _uiState.update {
+            it.copy(
+                filterEditing = true,
+                pendingFilter = photo.filter,
+                applyingFilter = false,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun previewFilter(filter: PhotoFilter) {
+        if (!_uiState.value.filterEditing || _uiState.value.applyingFilter) return
+        _uiState.update { it.copy(pendingFilter = filter) }
+    }
+
+    fun cancelFilterEditor() {
+        if (_uiState.value.applyingFilter) return
+        _uiState.update {
+            it.copy(filterEditing = false, pendingFilter = PhotoFilter.NONE, applyingFilter = false)
+        }
+    }
+
+    fun confirmFilterEditor() {
+        val state = _uiState.value
+        if (!state.filterEditing || state.applyingFilter) return
+        val index = state.selectedCell ?: return
+        val current = state.photos.getOrNull(index) ?: return
+        val filter = state.pendingFilter
+        if (filter == current.filter && (filter == PhotoFilter.NONE || current.filteredBitmap != null)) {
+            _uiState.update {
+                it.copy(filterEditing = false, pendingFilter = PhotoFilter.NONE, applyingFilter = false)
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingFilter = true) }
+            val updated = withContext(Dispatchers.IO) { current.withAppliedFilter(filter) }
+            val latest = _uiState.value
+            val photos = latest.photos.toMutableList()
+            if (index in photos.indices && photos[index].bitmap === current.bitmap) {
+                photos[index] = updated
+                _uiState.update {
+                    it.copy(
+                        photos = photos,
+                        filterEditing = false,
+                        pendingFilter = PhotoFilter.NONE,
+                        applyingFilter = false,
+                    )
+                }
+            } else {
+                updated.filteredBitmap?.let { filtered ->
+                    if (filtered !== updated.bitmap && !filtered.isRecycled) filtered.recycle()
+                }
+                _uiState.update { it.copy(applyingFilter = false, filterEditing = false) }
+            }
+        }
+    }
+
+    fun openCropEditor() {
+        val state = _uiState.value
+        val index = state.selectedCell ?: return
+        if (index !in state.photos.indices) return
+        _uiState.update {
+            it.copy(
+                cropEditing = true,
+                applyingCrop = false,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun cancelCropEditor() {
+        if (_uiState.value.applyingCrop) return
+        _uiState.update { it.copy(cropEditing = false, applyingCrop = false) }
+    }
+
+    fun confirmCropEditor(rect: CropRect) {
+        val state = _uiState.value
+        if (!state.cropEditing || state.applyingCrop) return
+        val index = state.selectedCell ?: return
+        val current = state.photos.getOrNull(index) ?: return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingCrop = true) }
+            val updated = withContext(Dispatchers.IO) { current.withCrop(rect) }
+            val latest = _uiState.value
+            val photos = latest.photos.toMutableList()
+            if (index in photos.indices && photos[index].bitmap === current.bitmap) {
+                photos[index] = updated
+                _uiState.update {
+                    it.copy(
+                        photos = photos,
+                        cropEditing = false,
+                        applyingCrop = false,
+                    )
+                }
+                if (updated.bitmap !== current.bitmap) current.recycle()
+            } else {
+                if (updated.bitmap !== current.bitmap) updated.recycle()
+                _uiState.update { it.copy(applyingCrop = false, cropEditing = false) }
+            }
+        }
+    }
+
+    fun openMosaicEditor() {
+        val state = _uiState.value
+        val index = state.selectedCell ?: return
+        if (index !in state.photos.indices) return
+        _uiState.update {
+            it.copy(
+                mosaicEditing = true,
+                applyingMosaic = false,
+                waitingForSwap = false,
+            )
+        }
+    }
+
+    fun cancelMosaicEditor() {
+        if (_uiState.value.applyingMosaic) return
+        _uiState.update { it.copy(mosaicEditing = false, applyingMosaic = false) }
+    }
+
+    fun confirmMosaicEditor(strokes: List<MosaicStroke>, blockSize: Int) {
+        val state = _uiState.value
+        if (!state.mosaicEditing || state.applyingMosaic) return
+        val index = state.selectedCell ?: return
+        val current = state.photos.getOrNull(index) ?: return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(applyingMosaic = true) }
+            val updated = withContext(Dispatchers.IO) { current.withMosaic(strokes, blockSize) }
+            val latest = _uiState.value
+            val photos = latest.photos.toMutableList()
+            if (index in photos.indices && photos[index].bitmap === current.bitmap) {
+                photos[index] = updated
+                _uiState.update {
+                    it.copy(
+                        photos = photos,
+                        mosaicEditing = false,
+                        applyingMosaic = false,
+                    )
+                }
+            } else {
+                updated.mosaicBitmap?.let { mosaic ->
+                    if (mosaic !== updated.bitmap && mosaic !== updated.filteredBitmap && !mosaic.isRecycled) {
+                        mosaic.recycle()
+                    }
+                }
+                _uiState.update { it.copy(applyingMosaic = false, mosaicEditing = false) }
+            }
+        }
+    }
+
     fun rotateSelected() {
         val state = _uiState.value
         val index = state.selectedCell ?: return
@@ -203,6 +380,12 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                 cells = nextTemplate.cells,
                 selectedCell = null,
                 waitingForSwap = false,
+                filterEditing = false,
+                applyingFilter = false,
+                cropEditing = false,
+                applyingCrop = false,
+                mosaicEditing = false,
+                applyingMosaic = false,
             )
         }
     }
