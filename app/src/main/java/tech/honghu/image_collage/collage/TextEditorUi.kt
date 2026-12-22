@@ -1,5 +1,6 @@
 package tech.honghu.image_collage.collage
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +32,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -39,7 +43,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign as ComposeTextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,22 +74,24 @@ fun TextInputScreen(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "✕",
-                color = Color.White,
-                fontSize = 28.sp,
+            Image(
+                painter = painterResource(R.mipmap.cancel),
+                contentDescription = stringResource(R.string.text_delete_cancel),
                 modifier = Modifier
+                    .size(48.dp)
                     .clickable(onClick = onCancel)
                     .padding(12.dp),
+                colorFilter = ColorFilter.tint(Color.White),
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "✓",
-                color = Color.White,
-                fontSize = 28.sp,
+            Image(
+                painter = painterResource(R.mipmap.confirm),
+                contentDescription = stringResource(R.string.beautify_done),
                 modifier = Modifier
+                    .size(48.dp)
                     .clickable(onClick = onConfirm)
                     .padding(12.dp),
+                colorFilter = ColorFilter.tint(Color.White),
             )
         }
         Box(
@@ -178,21 +183,14 @@ fun TextStyleToolbar(
                         range = -10f..10f,
                         onChange = onShadowOffset,
                         modifier = Modifier.weight(1f),
-                        label = {
-                            Text(
-                                text = "A",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        },
+                        iconRes = R.mipmap.text_shadow,
                     )
                     StyleSlider(
                         value = text.shadowBlur,
                         range = 0f..5f,
                         onChange = onShadowBlur,
                         modifier = Modifier.weight(1f),
-                        iconRes = R.mipmap.text_shadow,
+                        iconRes = R.mipmap.text_blur,
                     )
                 }
                 ColorStrip(
@@ -397,7 +395,6 @@ private fun StyleSlider(
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     iconRes: Int? = null,
-    label: (@Composable () -> Unit)? = null,
 ) {
     val colors = SliderDefaults.colors(
         thumbColor = TextBlue,
@@ -407,19 +404,18 @@ private fun StyleSlider(
         inactiveTickColor = Color.Transparent,
     )
     Row(
-        modifier = modifier.height(48.dp),  // 阴影图标大小
+        modifier = modifier.height(40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.width(48.dp),
+            modifier = Modifier.width(32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                label != null -> label()
-                iconRes != null -> Image(
+            if (iconRes != null) {
+                Image(
                     painter = painterResource(iconRes),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp),  // 阴影图标大小
+                    modifier = Modifier.size(22.dp),
                     colorFilter = ColorFilter.tint(Color.White),
                 )
             }
@@ -438,13 +434,37 @@ private fun StyleSlider(
                 )
             },
             track = { sliderState ->
-                SliderDefaults.Track(
-                    sliderState = sliderState,
-                    colors = colors,
-                    thumbTrackGapSize = 0.dp,
-                    drawStopIndicator = null,
-                )
+                ThinSliderTrack(sliderState)
             },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThinSliderTrack(sliderState: SliderState) {
+    val range = sliderState.valueRange
+    val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
+    val fraction = ((sliderState.value - range.start) / span).coerceIn(0f, 1f)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.dp),
+    ) {
+        val y = size.height / 2f
+        drawLine(
+            color = Color(0xFF4A4A4A),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = size.height,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = TextBlue,
+            start = Offset(0f, y),
+            end = Offset(size.width * fraction, y),
+            strokeWidth = size.height,
+            cap = StrokeCap.Round,
         )
     }
 }
