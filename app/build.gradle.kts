@@ -13,8 +13,8 @@ android {
         applicationId = "tech.honghu.image_collage"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.1"
+        versionCode = 101
+        versionName = "1.0.1.101"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -35,6 +35,16 @@ android {
         compose = true
     }
     buildToolsVersion = "36.0.0"
+}
+
+androidComponents {
+    onVariants { variant ->
+        val versionName = android.defaultConfig.versionName
+        variant.outputs.forEach { output ->
+            val outputImpl = output as? com.android.build.api.variant.impl.VariantOutputImpl
+            outputImpl?.outputFileName?.set("image-collage-${variant.buildType}_$versionName.apk")
+        }
+    }
 }
 
 dependencies {
