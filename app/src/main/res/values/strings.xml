@@ -2,6 +2,9 @@
     <string name="app_name">图片拼图</string>
     <string name="editor_title">拼图</string>
     <string name="pick_photos">选择照片</string>
+    <string name="album_done">完成 %1$d/%2$d</string>
+    <string name="album_empty">相册里没有照片</string>
+    <string name="album_permission_denied">需要相册权限才能选择照片</string>
     <string name="change_photos">更换照片</string>
     <string name="save_collage">保存</string>
     <string name="empty_title">把照片拼在一起</string>

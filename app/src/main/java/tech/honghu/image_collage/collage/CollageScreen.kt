@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -115,7 +116,11 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     val swapHint = stringResource(R.string.swap_hint)
     val comingSoon = stringResource(R.string.coming_soon)
     val photosFullMessage = stringResource(R.string.photos_full)
+    val albumPermissionDeniedMessage = stringResource(R.string.album_permission_denied)
     var addingPhotos by remember { mutableStateOf(false) }
+    var albumOpen by remember { mutableStateOf(false) }
+    var albumMaxSelect by remember { mutableIntStateOf(CollageUiState.MAX_PHOTOS) }
+    var albumMinSelect by remember { mutableIntStateOf(2) }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = CollageUiState.MAX_PHOTOS),
@@ -147,9 +152,35 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         }
     }
 
+    val albumPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted || PhotoAlbumPermission.granted(context)) {
+            albumOpen = true
+        } else {
+            addingPhotos = false
+            viewModel.showMessage(albumPermissionDeniedMessage)
+        }
+    }
+
+    fun openAlbumFallback(adding: Boolean, maxSelect: Int, minSelect: Int) {
+        addingPhotos = adding
+        albumMaxSelect = maxSelect
+        albumMinSelect = minSelect
+        if (PhotoAlbumPermission.granted(context)) {
+            albumOpen = true
+        } else {
+            albumPermissionLauncher.launch(PhotoAlbumPermission.name())
+        }
+    }
+
     fun launchPicker() {
         addingPhotos = false
-        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } else {
+            openAlbumFallback(adding = false, maxSelect = CollageUiState.MAX_PHOTOS, minSelect = 2)
+        }
     }
 
     fun launchAddPhotos() {
@@ -160,11 +191,15 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
             return
         }
         addingPhotos = true
-        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        if (remaining == 1) {
-            singlePhotoPicker.launch(request)
+        if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            if (remaining == 1) {
+                singlePhotoPicker.launch(request)
+            } else {
+                photoPicker.launch(request)
+            }
         } else {
-            photoPicker.launch(request)
+            openAlbumFallback(adding = true, maxSelect = remaining, minSelect = 1)
         }
     }
 
@@ -193,7 +228,32 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         val selectedPhoto = state.selectedCell?.let { state.photos.getOrNull(it) }
-        if (state.photos.isEmpty()) {
+        if (albumOpen) {
+            BackHandler {
+                albumOpen = false
+                addingPhotos = false
+            }
+            PhotoAlbumScreen(
+                maxSelect = albumMaxSelect,
+                minSelect = albumMinSelect,
+                onCancel = {
+                    albumOpen = false
+                    addingPhotos = false
+                },
+                onConfirm = { uris ->
+                    albumOpen = false
+                    if (addingPhotos) {
+                        viewModel.onPhotosAdded(uris, photosFullMessage, loadFailedMessage)
+                    } else {
+                        viewModel.onPhotosPicked(uris, needMoreMessage, loadFailedMessage)
+                    }
+                    addingPhotos = false
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
+        } else if (state.photos.isEmpty()) {
             EmptyState(
                 loading = state.loading,
                 onPick = { launchPicker() },
