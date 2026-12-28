@@ -5,7 +5,7 @@
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Version](https://img.shields.io/badge/version-1.0.1.101-blue)](app/build.gradle.kts)
+[![Version](https://img.shields.io/badge/version-1.0.1.102-blue)](app/build.gradle.kts)
 
 仓库地址：[https://github.com/cnwolffy/image-collage](https://github.com/cnwolffy/image-collage)
 
@@ -42,8 +42,8 @@
 | 字段 | 值 |
 | --- | --- |
 | applicationId | `tech.honghu.image_collage` |
-| versionName | `1.0.1.101` |
-| versionCode | `101` |
+| versionName | `1.0.1.102` |
+| versionCode | `102` |
 | minSdk | 24 |
 | targetSdk | 37 |
 
@@ -69,13 +69,13 @@ cd image-collage
 构建产物位于：
 
 ```text
-app/build/outputs/apk/debug/image-collage-debug_1.0.1.101.apk
+app/build/outputs/apk/debug/image-collage-debug_1.0.1.102.apk
 ```
 
 安装到已连接设备：
 
 ```bash
-adb install -r app/build/outputs/apk/debug/image-collage-debug_1.0.1.101.apk
+adb install -r app/build/outputs/apk/debug/image-collage-debug_1.0.1.102.apk
 ```
 
 运行单元测试：
