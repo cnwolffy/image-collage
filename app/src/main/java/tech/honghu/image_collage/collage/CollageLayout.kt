@@ -90,6 +90,14 @@ enum class CollageTemplate(
     val cells: List<NormCell>,
     var painterId: Int
 ) {
+    SINGLE(
+        label = "单图",
+        slotCount = 1,
+        cells = listOf(
+            NormCell.rect(0f, 0f, 1f, 1f),
+        ),
+        painterId = 0,
+    ),
     TWO_COLUMNS(
         label = "左右均分",
         slotCount = 2,
@@ -1325,6 +1333,7 @@ enum class CollageTemplate(
             photoCount == 5 -> FIVE_MIXED
             photoCount == 4 -> FOUR_GRID
             photoCount == 3 -> THREE_LEFT
+            photoCount == 1 -> SINGLE
             else -> TWO_COLUMNS
         }
 

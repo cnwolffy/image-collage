@@ -109,7 +109,11 @@ private val BackgroundChoices = listOf(
 )
 
 @Composable
-fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
+fun CollageScreen(
+    session: EditorSession = EditorSession.COLLAGE,
+    onExit: () -> Unit = {},
+    viewModel: CollageViewModel = viewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -126,12 +130,15 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     var albumOpen by remember { mutableStateOf(false) }
     var albumMaxSelect by remember { mutableIntStateOf(CollageUiState.MAX_PHOTOS) }
     var albumMinSelect by remember { mutableIntStateOf(2) }
+    var pickerRequested by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = CollageUiState.MAX_PHOTOS),
     ) { uris ->
         if (addingPhotos) {
             viewModel.onPhotosAdded(uris, photosFullMessage, loadFailedMessage)
+        } else if (uris.isEmpty() && viewModel.uiState.value.photos.isEmpty()) {
+            onExit()
         } else {
             viewModel.onPhotosPicked(uris, needMoreMessage, loadFailedMessage)
         }
@@ -143,6 +150,17 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) {
             viewModel.onPhotosAdded(listOf(uri), photosFullMessage, loadFailedMessage)
+        }
+        addingPhotos = false
+    }
+
+    val editPhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onPhotoPickedForEdit(uri, loadFailedMessage)
+        } else if (viewModel.uiState.value.photos.isEmpty()) {
+            onExit()
         }
         addingPhotos = false
     }
@@ -170,7 +188,10 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
     val latestAlbumMaxSelect = rememberUpdatedState(albumMaxSelect)
 
     fun onFilePhotosPicked(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+        if (uris.isEmpty()) {
+            if (viewModel.uiState.value.photos.isEmpty()) onExit()
+            return
+        }
         val limited = uris.take(latestAlbumMaxSelect.value)
         albumOpen = false
         if (latestAddingPhotos.value) {
@@ -206,6 +227,15 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
 
     fun launchPicker() {
         addingPhotos = false
+        pickerRequested = true
+        if (session == EditorSession.PHOTO_EDIT) {
+            if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+                editPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } else {
+                openAlbumFallback(adding = false, maxSelect = 1, minSelect = 1)
+            }
+            return
+        }
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         } else {
@@ -247,6 +277,18 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         }
     }
 
+    remember(session) {
+        viewModel.startSession(session)
+        pickerRequested = false
+        session
+    }
+
+    LaunchedEffect(session, state.photos.isEmpty(), albumOpen, state.loading, pickerRequested) {
+        if (state.photos.isEmpty() && !albumOpen && !state.loading && !pickerRequested) {
+            launchPicker()
+        }
+    }
+
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
@@ -258,6 +300,7 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         val selectedPhoto = state.selectedCell?.let { state.photos.getOrNull(it) }
+            ?: state.photos.firstOrNull().takeIf { state.photoEdit }
         if (albumOpen) {
             BackHandler {
                 albumOpen = false
@@ -269,6 +312,9 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                 onCancel = {
                     albumOpen = false
                     addingPhotos = false
+                    if (viewModel.uiState.value.photos.isEmpty()) {
+                        onExit()
+                    }
                 },
                 onConfirm = { uris ->
                     albumOpen = false
@@ -291,13 +337,15 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .padding(innerPadding),
             )
         } else if (state.photos.isEmpty()) {
-            EmptyState(
-                loading = state.loading,
-                onPick = { launchPicker() },
+            BackHandler(onBack = onExit)
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = EditorBlue)
+            }
         } else if (state.cropEditing && selectedPhoto != null) {
             CropEditorScreen(
                 photo = selectedPhoto,
@@ -354,8 +402,22 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                     .padding(innerPadding),
             )
         } else {
+            BackHandler {
+                when {
+                    state.editingAllPhotos && state.filterEditing -> viewModel.cancelFilterEditor()
+                    state.editingAllPhotos && state.adjustEditing -> viewModel.cancelAdjustEditor()
+                    state.doodleEditing -> viewModel.cancelDoodleEditor()
+                    state.textToolbarOpen -> viewModel.closeTextToolbar()
+                    state.moreMenuOpen -> viewModel.dismissMoreMenu()
+                    else -> {
+                        viewModel.clearCollage()
+                        onExit()
+                    }
+                }
+            }
             EditorContent(
                 state = state,
+                photoEdit = state.photoEdit,
                 onBack = {
                     when {
                         state.editingAllPhotos && state.filterEditing -> viewModel.cancelFilterEditor()
@@ -363,7 +425,10 @@ fun CollageScreen(viewModel: CollageViewModel = viewModel()) {
                         state.doodleEditing -> viewModel.cancelDoodleEditor()
                         state.textToolbarOpen -> viewModel.closeTextToolbar()
                         state.moreMenuOpen -> viewModel.dismissMoreMenu()
-                        else -> viewModel.clearCollage()
+                        else -> {
+                            viewModel.clearCollage()
+                            onExit()
+                        }
                     }
                 },
                 onSave = {
@@ -520,6 +585,7 @@ private fun EmptyState(
 @Composable
 private fun EditorContent(
     state: CollageUiState,
+    photoEdit: Boolean,
     onBack: () -> Unit,
     onSave: () -> Unit,
     onSelectTool: (EditorTool) -> Unit,
@@ -729,6 +795,7 @@ private fun EditorContent(
                         state.doodleEditing -> R.string.more_doodle
                         globalFilterEditing -> R.string.photo_filter
                         globalAdjustEditing -> R.string.adjust_title
+                        photoEdit -> R.string.edit_title
                         else -> R.string.editor_title
                     },
                 ),
@@ -779,14 +846,14 @@ private fun EditorContent(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            val canvasModifier = if (maxWidth / maxHeight > state.ratio.aspect) {
+            val canvasModifier = if (maxWidth / maxHeight > state.previewAspect) {
                 Modifier
                     .fillMaxHeight()
-                    .aspectRatio(state.ratio.aspect)
+                    .aspectRatio(state.previewAspect)
             } else {
                 Modifier
                     .fillMaxWidth()
-                    .aspectRatio(state.ratio.aspect)
+                    .aspectRatio(state.previewAspect)
             }
             Box(
                 modifier = canvasModifier,
@@ -884,6 +951,7 @@ private fun EditorContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 PhotoToolbar(
+                    photoEdit = photoEdit,
                     waitingForSwap = state.waitingForSwap,
                     mirrored = state.photos.getOrNull(state.selectedCell)?.flipHorizontal == true,
                     flipped = state.photos.getOrNull(state.selectedCell)?.flipVertical == true,
@@ -898,6 +966,8 @@ private fun EditorContent(
                     onFilter = onFilter,
                     onAdjust = onAdjust,
                     onMosaic = onMosaic,
+                    onAddText = onAddText,
+                    onDoodle = onDoodle,
                     onComingSoon = onComingSoon,
                 )
                 Image(
@@ -910,6 +980,26 @@ private fun EditorContent(
                     colorFilter = ColorFilter.tint(Color.White),
                 )
             }
+            photoEdit -> PhotoToolbar(
+                photoEdit = true,
+                waitingForSwap = false,
+                mirrored = state.photos.firstOrNull()?.flipHorizontal == true,
+                flipped = state.photos.firstOrNull()?.flipVertical == true,
+                fitInside = true,
+                onSwap = onSwap,
+                onFit = onFit,
+                onRotate = onRotate,
+                onMirror = onMirror,
+                onFlip = onFlip,
+                onDelete = onDelete,
+                onCrop = onCrop,
+                onFilter = onFilter,
+                onAdjust = onAdjust,
+                onMosaic = onMosaic,
+                onAddText = onAddText,
+                onDoodle = onDoodle,
+                onComingSoon = onComingSoon,
+            )
             else -> {
                 when {
                     state.moreMenuOpen -> MoreToolsPanel(
@@ -1342,6 +1432,7 @@ private fun MoreToolItem(
 
 @Composable
 private fun PhotoToolbar(
+    photoEdit: Boolean,
     waitingForSwap: Boolean,
     mirrored: Boolean,
     flipped: Boolean,
@@ -1356,6 +1447,8 @@ private fun PhotoToolbar(
     onFilter: () -> Unit,
     onAdjust: () -> Unit,
     onMosaic: () -> Unit,
+    onAddText: () -> Unit,
+    onDoodle: () -> Unit,
     onComingSoon: () -> Unit,
 ) {
     Row(
@@ -1368,18 +1461,20 @@ private fun PhotoToolbar(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PhotoToolButton(
-            label = stringResource(R.string.photo_swap),
-            active = waitingForSwap,
-            onClick = onSwap,
-            iconRes = R.mipmap.photo_swap,
-        )
-        PhotoToolButton(
-            label = stringResource(if (fitInside) R.string.photo_keep_ratio else R.string.photo_fit),
-            active = fitInside,
-            onClick = onFit,
-            iconRes = if (fitInside) R.mipmap.photo_keep_ratio else R.mipmap.photo_fit,
-        )
+        if (!photoEdit) {
+            PhotoToolButton(
+                label = stringResource(R.string.photo_swap),
+                active = waitingForSwap,
+                onClick = onSwap,
+                iconRes = R.mipmap.photo_swap,
+            )
+            PhotoToolButton(
+                label = stringResource(if (fitInside) R.string.photo_keep_ratio else R.string.photo_fit),
+                active = fitInside,
+                onClick = onFit,
+                iconRes = if (fitInside) R.mipmap.photo_keep_ratio else R.mipmap.photo_fit,
+            )
+        }
         PhotoToolButton(
             stringResource(R.string.photo_crop),
             false,
@@ -1404,12 +1499,14 @@ private fun PhotoToolbar(
             onMosaic,
             R.mipmap.photo_mosaic
         )
-        PhotoToolButton(
-            stringResource(R.string.photo_delete),
-            false,
-            onDelete,
-            R.mipmap.photo_delete
-        )
+        if (!photoEdit) {
+            PhotoToolButton(
+                stringResource(R.string.photo_delete),
+                false,
+                onDelete,
+                R.mipmap.photo_delete
+            )
+        }
         PhotoToolButton(
             stringResource(R.string.photo_rotate),
             false,
@@ -1429,6 +1526,20 @@ private fun PhotoToolbar(
             iconRes = R.mipmap.flip,
             iconRotation = 90f,
         )
+        if (photoEdit) {
+            PhotoToolButton(
+                label = stringResource(R.string.more_text),
+                active = false,
+                onClick = onAddText,
+                iconRes = R.mipmap.text,
+            )
+            PhotoToolButton(
+                label = stringResource(R.string.more_doodle),
+                active = false,
+                onClick = onDoodle,
+                iconRes = R.mipmap.doodle,
+            )
+        }
     }
 }
 

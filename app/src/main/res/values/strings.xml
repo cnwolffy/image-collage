@@ -1,7 +1,17 @@
 <resources>
     <string name="app_name">图片拼图</string>
+    <string name="home_title">照片拼图编辑</string>
+    <string name="home_subtitle">选择编辑或拼图</string>
+    <string name="home_edit">编辑</string>
+    <string name="home_collage">拼图</string>
+    <string name="home_camera">相机</string>
     <string name="editor_title">拼图</string>
+    <string name="edit_title">编辑</string>
     <string name="pick_photos">选择照片</string>
+    <string name="pick_one_photo">请选择 1 张照片</string>
+    <string name="camera_permission_denied">需要相机权限才能拍照</string>
+    <string name="camera_open_failed">无法打开相机</string>
+    <string name="camera_switch">翻转</string>
     <string name="album_done">完成 %1$d/%2$d</string>
     <string name="album_empty">相册里没有照片，可以从文件中选择</string>
     <string name="album_permission_denied">需要相册权限才能选择照片</string>

@@ -13,14 +13,17 @@ import kotlin.math.roundToInt
 object CollageRenderer {
     const val OUTPUT_LONG_SIDE = 2048
 
-    fun outputSize(ratio: CollageRatio): Pair<Int, Int> {
-        return if (ratio.width >= ratio.height) {
+    fun outputSize(ratio: CollageRatio): Pair<Int, Int> = outputSize(ratio.aspect)
+
+    fun outputSize(aspect: Float): Pair<Int, Int> {
+        val safeAspect = aspect.takeIf { it > 0f } ?: 1f
+        return if (safeAspect >= 1f) {
             val width = OUTPUT_LONG_SIDE
-            val height = (OUTPUT_LONG_SIDE * ratio.height / ratio.width).roundToInt().coerceAtLeast(1)
+            val height = (OUTPUT_LONG_SIDE / safeAspect).roundToInt().coerceAtLeast(1)
             width to height
         } else {
             val height = OUTPUT_LONG_SIDE
-            val width = (OUTPUT_LONG_SIDE * ratio.width / ratio.height).roundToInt().coerceAtLeast(1)
+            val width = (OUTPUT_LONG_SIDE * safeAspect).roundToInt().coerceAtLeast(1)
             width to height
         }
     }
@@ -40,8 +43,9 @@ object CollageRenderer {
         scaledDensity: Float = 1f,
         previewWidth: Float = 0f,
         previewHeight: Float = 0f,
+        aspect: Float = ratio.aspect,
     ): Bitmap {
-        val (width, height) = outputSize(ratio)
+        val (width, height) = outputSize(aspect)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         canvas.drawColor(backgroundColor)

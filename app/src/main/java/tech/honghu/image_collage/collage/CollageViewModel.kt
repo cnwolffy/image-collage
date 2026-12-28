@@ -24,7 +24,13 @@ enum class EditorTool {
     BACKGROUND,
 }
 
+enum class EditorSession {
+    COLLAGE,
+    PHOTO_EDIT,
+}
+
 data class CollageUiState(
+    val session: EditorSession = EditorSession.COLLAGE,
     val photos: List<CollagePhoto> = emptyList(),
     val template: CollageTemplate = CollageTemplate.TWO_COLUMNS,
     val cells: List<NormCell> = CollageTemplate.TWO_COLUMNS.cells,
@@ -78,8 +84,19 @@ data class CollageUiState(
     companion object {
         const val MAX_PHOTOS = 9
     }
+    val photoEdit: Boolean
+        get() = session == EditorSession.PHOTO_EDIT
+
+    val previewAspect: Float
+        get() {
+            if (!photoEdit) return ratio.aspect
+            val bitmap = photos.firstOrNull()?.displayBitmap ?: return 1f
+            return if (bitmap.height <= 0) 1f else bitmap.width.toFloat() / bitmap.height.toFloat()
+        }
+
     val canSave: Boolean
         get() = photos.size >= template.slotCount &&
+            photos.isNotEmpty() &&
             !loading &&
             !saving &&
             !filterEditing &&
@@ -103,8 +120,23 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(message = message) }
     }
 
+    fun startSession(session: EditorSession) {
+        val previous = _uiState.value.photos
+        resizeStartCells = null
+        doodleBackup = emptyList()
+        nextTextId = 1L
+        textInputBackup = null
+        textInputIsNew = false
+        _uiState.value = CollageUiState(session = session)
+        previous.forEach { it.recycle() }
+    }
+
     fun onPhotosPicked(uris: List<Uri>, needMoreMessage: String, loadFailedMessage: String) {
         if (uris.isEmpty()) return
+        if (_uiState.value.photoEdit) {
+            onPhotoPickedForEdit(uris.first(), loadFailedMessage)
+            return
+        }
         if (uris.size < 2) {
             _uiState.update { it.copy(message = needMoreMessage) }
             return
@@ -168,6 +200,68 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
             }
             previous.forEach { photo ->
                 if (loaded.none { it.bitmap === photo.bitmap }) photo.recycle()
+            }
+        }
+    }
+
+    fun onPhotoPickedForEdit(uri: Uri, loadFailedMessage: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, message = null) }
+            val loaded = withContext(Dispatchers.IO) {
+                BitmapLoader.load(getApplication(), uri)?.let { bitmap ->
+                    CollagePhoto(bitmap = bitmap, fitInside = true)
+                }
+            }
+            if (loaded == null) {
+                _uiState.update { it.copy(loading = false, message = loadFailedMessage) }
+                return@launch
+            }
+            val previous = _uiState.value.photos
+            resizeStartCells = null
+            _uiState.update {
+                it.copy(
+                    session = EditorSession.PHOTO_EDIT,
+                    photos = listOf(loaded),
+                    template = CollageTemplate.SINGLE,
+                    cells = CollageTemplate.SINGLE.cells,
+                    outerFraction = 0f,
+                    innerFraction = 0f,
+                    cornerFraction = 0f,
+                    background = Color.Black,
+                    selectedCell = 0,
+                    waitingForSwap = false,
+                    loading = false,
+                    tool = null,
+                    moreMenuOpen = false,
+                    texts = emptyList(),
+                    selectedTextId = null,
+                    textInputOpen = false,
+                    textToolbarOpen = false,
+                    textPanel = null,
+                    doodles = emptyList(),
+                    doodleEditing = false,
+                    doodleDraft = emptyList(),
+                    doodleRedo = emptyList(),
+                    doodleClearBackup = null,
+                    doodleLive = null,
+                    editingAllPhotos = false,
+                    globalFilter = PhotoFilter.NONE,
+                    globalAdjust = PhotoAdjust.NONE,
+                    filterEditing = false,
+                    applyingFilter = false,
+                    pendingFilter = PhotoFilter.NONE,
+                    cropEditing = false,
+                    applyingCrop = false,
+                    mosaicEditing = false,
+                    applyingMosaic = false,
+                    adjustEditing = false,
+                    pendingAdjust = PhotoAdjust.NONE,
+                    applyingAdjust = false,
+                    message = null,
+                )
+            }
+            previous.forEach { photo ->
+                if (photo.bitmap !== loaded.bitmap) photo.recycle()
             }
         }
     }
@@ -309,7 +403,11 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
 
         _uiState.update {
             it.copy(
-                selectedCell = if (state.selectedCell == index) null else index,
+                selectedCell = when {
+                    state.photoEdit -> 0
+                    state.selectedCell == index -> null
+                    else -> index
+                },
                 selectedTextId = null,
                 textToolbarOpen = false,
                 textPanel = null,
@@ -757,7 +855,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
         removed.recycle()
         if (photos.size < 2) {
             photos.forEach { it.recycle() }
-            _uiState.value = CollageUiState(message = needMoreMessage)
+            _uiState.value = CollageUiState(session = state.session, message = needMoreMessage)
             return
         }
         val nextTemplate = CollageTemplate.resolve(photos.size, state.template)
@@ -817,7 +915,7 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
     fun clearSelection() {
         _uiState.update {
             it.copy(
-                selectedCell = null,
+                selectedCell = if (it.photoEdit) 0 else null,
                 waitingForSwap = false,
                 selectedTextId = null,
                 textToolbarOpen = false,
@@ -847,7 +945,8 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearCollage() {
         val previous = _uiState.value.photos
-        _uiState.value = CollageUiState()
+        val session = _uiState.value.session
+        _uiState.value = CollageUiState(session = session)
         previous.forEach { it.recycle() }
     }
 
@@ -878,10 +977,12 @@ class CollageViewModel(application: Application) : AndroidViewModel(application)
                         scaledDensity = scaledDisplayDensity(),
                         previewWidth = state.previewWidth,
                         previewHeight = state.previewHeight,
+                        aspect = state.previewAspect,
                     )
                     try {
                         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                        GallerySaver.saveJpeg(getApplication(), collage, "collage_$stamp.jpg")
+                        val prefix = if (state.photoEdit) "edit" else "collage"
+                        GallerySaver.saveJpeg(getApplication(), collage, "${prefix}_$stamp.jpg")
                     } finally {
                         collage.recycle()
                     }

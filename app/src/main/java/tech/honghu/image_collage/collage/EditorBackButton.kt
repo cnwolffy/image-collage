@@ -14,8 +14,9 @@ import tech.honghu.image_collage.R
 internal fun EditorBackButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    TextButton(onClick = onClick, enabled = enabled) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
         Image(
             painter = painterResource(R.mipmap.goback),
             contentDescription = stringResource(R.string.back),
